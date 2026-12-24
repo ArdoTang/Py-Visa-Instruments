@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+Instrument_Guides/
 
 # Log or settings
 *.json
