@@ -52,3 +52,20 @@ def run_test(sn: str, **options) -> tuple[list[dict], str]:
     status = 'PASS'  # 'PASS' 或 'FAIL'
     return rows, status
 ```
+## 打包並提交給AGENTS
+在 Powershell 執行Repo_Boundle.ps1，會產出repo_boundle.txt，裡面會包含所需所有檔案的文字檔，將其餵給Agent。
+若遇到 .ps1 檔案無法執行，執行以下程式碼：
+
+```powershell
+F$sb = [System.Text.StringBuilder]::new()
+git ls-files -- "*.py" "*.md" "*.json" ".gitignore" | ForEach-Object {
+    [void]$sb.AppendLine("===== FILE: $_ =====")
+    [void]$sb.AppendLine((Get-Content -LiteralPath $_ -Raw -Encoding UTF8))
+    [void]$sb.AppendLine("")
+}
+[System.IO.File]::WriteAllText(
+    (Join-Path (Get-Location) "repo_bundle.txt"),
+    $sb.ToString(),
+    [System.Text.UTF8Encoding]::new($false)
+)
+```
