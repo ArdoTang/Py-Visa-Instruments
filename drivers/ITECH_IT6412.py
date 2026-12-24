@@ -11,7 +11,7 @@ class ITECH_IT6412(VisaInstrument):
     CHANNELS = (1, 2)
 
     def __init__(self, address: str, **kwargs):
-        kwargs.setdefault('read_termination', '\n')
+        kwargs.setdefault('read_termination', None)
         kwargs.setdefault('write_termination', '\n')
         super().__init__(address, **kwargs)
 

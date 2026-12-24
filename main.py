@@ -17,6 +17,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from common.visa_base import CYAN, GREEN, RED, YELLOW, colorize
+
 TESTS_DIR = PROJECT_ROOT / 'tests'
 LOG_DIR = PROJECT_ROOT / 'log'
 
@@ -48,26 +50,26 @@ def select_test(
             raise ValueError(f'Unknown test "{requested}". Available: {available}')
         return requested, tests[requested]
     names = list(tests)
-    if len(names) == 1:
-        name = names[0]
-        print(f'Selected test: {name}')
-        return name, tests[name]
-    print('可用測試項目:')
-    for idx, name in enumerate(names, start=1):
-        print(f'  {idx}. {name}')
-    choice = input_fn('選擇測項編號或名稱: ').strip()
-    if choice.isdigit():
-        index = int(choice) - 1
-        if 0 <= index < len(names):
-            name = names[index]
-            return name, tests[name]
-    if choice in tests:
-        return choice, tests[choice]
-    raise ValueError(f'Invalid test selection: {choice}')
+    while True:
+        print(colorize('Available Test Scripts:', CYAN))
+        for idx, name in enumerate(names, start=1):
+            print(f'  {colorize(f"{idx}. {name}", YELLOW)}')
+        choice = input_fn(f"[{colorize('Input', GREEN)}] A item number or script Name: ").strip()
+        if choice.isdigit():
+            index = int(choice) - 1
+            if 0 <= index < len(names):
+                name = names[index]
+                return name, tests[name]
+        if choice in tests:
+            return choice, tests[choice]
+        input_fn(
+            f"\n{colorize(f'Invalid test selection: {choice}', RED)}，"
+            f'請輸入 1...{len(names)} 或測試名稱。Press Enter to continue.'
+        )
 
 
 def confirm_sn(input_fn=input) -> str:
-    sn = input_fn('輸入 SN: ').strip()
+    sn = input_fn(f"[{colorize('Input', GREEN)}] Scan SN barcode: ").strip()
     if not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', sn):
         raise ValueError('SN must contain only letters, numbers, _ or - (1..64 chars)')
     return sn
@@ -126,7 +128,8 @@ def main() -> None:
 
     rows, result = test_mod.run_test(sn, **options)
     path = save_csv(sn, rows, result, test_mod.FIELDS)
-    print(f'{result}: {path}')
+    badge = colorize(result, GREEN if result == 'PASS' else RED)
+    print(f'{badge}: {colorize(path, CYAN)}')
 
 
 if __name__ == '__main__':

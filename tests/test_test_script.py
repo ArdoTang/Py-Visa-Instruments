@@ -8,6 +8,7 @@ import math
 import time
 from contextlib import ExitStack
 from datetime import datetime
+from common.visa_base import CYAN, YELLOW, colorize
 
 CH1_STEPS = (0, 1, 2, 3, 4, 4.2)
 CURRENT_LIMIT_A = 2.0
@@ -189,10 +190,10 @@ def run_test(sn: str, *, tolerance_v: float = TOLERANCE_V, input_fn=input):
         addresses = discover_devices(rm)
     finally:
         rm.close()
-    print('IT6412:', addresses['IT6412'])
-    print('M3500A:', addresses['M3500A'])
-    print('Confirm DUT wiring, polarity, 2 A OCP, output OFF, and safe test setup.')
-    if input_fn('實機上電確認，輸入 Y: ').strip().upper() != 'Y':
+    print(f"IT6412: {colorize(addresses['IT6412'], CYAN)}")
+    print(f"M3500A: {colorize(addresses['M3500A'], CYAN)}")
+    print(colorize('Confirm DUT wiring, polarity, 2 A OCP, output OFF, and safe test setup.', YELLOW))
+    if input_fn(f"[{colorize('Safety', YELLOW)}] Start output power[Y/N]?: ").strip().upper() != 'Y':
         raise SystemExit('Cancelled; no output enabled')
     with ExitStack() as stack:
         psu = stack.enter_context(ITECH_IT6412(addresses['IT6412']))

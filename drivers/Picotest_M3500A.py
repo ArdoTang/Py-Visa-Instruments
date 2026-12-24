@@ -28,10 +28,10 @@ class Picotest_M3500A(VisaInstrument):
     }
 
     def __init__(self, address: str, **kwargs) -> None:
-        # SCPI newline termination: manual p. 143; override via kwargs if needed.
         kwargs.setdefault('write_termination', '\n')
-        kwargs.setdefault('read_termination', '\n')
+        kwargs.setdefault('read_termination', None)
         super().__init__(address, **kwargs)
+
 
     @staticmethod
     def _number(value: float, name: str, low: float, high: float) -> float:
