@@ -74,35 +74,15 @@ def run_test(sn: str = '', **options) -> tuple[list[dict], str]:
     return rows, status
 ```
 
-<<<<<<< HEAD
-## 打包並提交給AGENTS
-在 Powershell 執行Repo_Bundle.ps1，會產出repo_bundle.txt，裡面會包含所需所有檔案的文字檔，將其餵給Agent。
-若遇到 .ps1 檔案無法執行，執行以下程式碼：
-=======
 ## 打包並提交給 AGENTS
 在 PowerShell 執行打包指令，會產出 `repo_bundle.txt`，包含所需所有檔案的文字內容供 Agent 讀取：
->>>>>>> Readable
 
 ```powershell
-\$sb = [System.Text.StringBuilder]::new()
-git ls-files -- "*.py" "*.md" ".gitignore" | ForEach-Object {
-    [void]sb.AppendLine("===== FILE: _ =====")
-    [void]sb.AppendLine((Get-Content -LiteralPath _ -Raw -Encoding UTF8))
-    [void]\$sb.AppendLine("")
-}
-[System.IO.File]::WriteAllText(
-    (Join-Path (Get-Location) "repo_bundle.txt"),
-    \$sb.ToString(),
-    [System.Text.UTF8Encoding]::new(\$false)
-)
+.\Repo_Bundle.ps1
 ```
 
 ## 跨平台首次安裝
-<<<<<<< HEAD
 若在一個新環境搭建測試站，請先安裝python並執行以下，將會自動安裝所需library：
-=======
-若在一個新環境搭建測試站，請先安裝 Python 3.12 並執行以下指令安裝所需套件：
->>>>>>> Readable
 
 ```bash
 pip install -e .

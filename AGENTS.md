@@ -3,36 +3,6 @@
 ## 專案概述
 本專案為 Python 3.12 儀器自動化控制與測試專案，透過 VISA 通訊層即時探索可用儀器、管理儀器驅動程式（目前包含 ITECH IT6412 與 Picotest M3500A），並以 `main.py` 作為統一入口自動掃描並呼叫 `tests/` 底下的各別實機測試腳本，最後依各測項的 `FIELDS` 將執行結果輸出為 CSV 紀錄檔。
 
-## 目錄與檔案結構
-```text
-.
-├── .gitignore
-├── AGENTS.md
-├── instrument_discovery.py   # 即時掃描與拔插線辨識連接的儀器資源（無狀態）
-├── main.py                   # 統一執行入口（自動掃描 tests/ 並調度執行與記錄 CSV）
-├── README.md                 # 專案說明、測試流程與參數設定文件
-├── common/
-│   ├── __init__.py
-│   ├── bench.py              # 無設定檔角色配對、安全確認與自動關電 context manager（open_bench）
-│   └── visa_base.py          # 共用 VISA 通訊、基礎封裝類別與 TTY ANSI 著色工具
-├── drivers/                  # 基於 visa_base.py 所建立，不同廠牌型號的儀器 driver
-│   ├── __init__.py
-│   ├── ITECH_IT6412.py       # ITECH IT6412 雙通道電源供應器驅動
-│   └── Picotest_M3500A.py    # Picotest M3500A 數位電表驅動
-├── Instrument_Guides/        # 儀器原廠操作與 SCPI 指令手冊（唯讀參考）
-│   ├── M3500A.pdf            # Picotest M3500A 手冊
-│   └── Series IT6400.pdf     # ITECH IT6400 系列手冊
-├── log/                      # 測試結果 CSV 輸出目錄
-└── tests/                    # 實際測試腳本目錄（每個測試項目獨立存檔，由 main.py 自動載入執行）
-    └── test_test_script.py   # IT6412 + M3500A 上電序列實機測試腳本
-```
-
-<!-- ## 忽略與排除項目（Agent 勿讀取或修改）
-* `__pycache__/` 與所有 `*.pyc`（Python 編譯快取）
-* `project.git/`（Git bare repository 內部物件與 hooks，嚴禁直接改動）
-* `log/*.csv`（歷史測試執行紀錄，除非明確要求分析特定紀錄，否則勿修改或刪除）
-* `Instrument_Guides/*.pdf`（原廠手冊僅供查詢 SCPI 指令與規格，勿修改或刪除） -->
-
 ## 開發與修改規範
 1. **分層架構**
    * 儀器探索、序號比對與拔插通訊線辨識邏輯放在 `instrument_discovery.py`；採無狀態（stateless）即時掃描，不使用 `selected_instrument.json` 或任何本地連線快取檔。
