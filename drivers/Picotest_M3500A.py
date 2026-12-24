@@ -151,3 +151,30 @@ class Picotest_M3500A(VisaInstrument):
         if result not in ('FRON', 'REAR'):
             raise InstrumentError(f'Unexpected terminal response: {result!r}')
         return result
+
+    _MODE_MAP = {
+        'VDC': 'voltage_dc',
+        'VAC': 'voltage_ac',
+        'IDC': 'current_dc',
+        'IAC': 'current_ac',
+        'RES': 'resistance_2w',
+        'FRES': 'resistance_4w',
+        'FREQ': 'frequency',
+        'PER': 'period',
+        'CONT': 'continuity',
+        'DIOD': 'diode',
+        'TEMP': 'temperature_rtd',
+        'TCO': 'temperature_tc',
+    }
+
+    def setMode(self, mode: str) -> None:
+        key = mode.strip().upper()
+        if key not in self._MODE_MAP:
+            raise ValueError(f'Unsupported mode {mode!r}; choose from {tuple(self._MODE_MAP)}')
+        self._mode = self._MODE_MAP[key]
+        self.configure(self._mode)
+
+    def get(self) -> float:
+        if not getattr(self, '_mode', None):
+            raise InstrumentError('Call setMode() before get()')
+        return self.read_measurement()

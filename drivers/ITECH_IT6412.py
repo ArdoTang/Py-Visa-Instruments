@@ -144,3 +144,23 @@ class ITECH_IT6412(VisaInstrument):
                 errors.append(f'CH{channel}: {exc}')
         if errors:
             raise InstrumentError('Output shutdown not confirmed: ' + '; '.join(errors))
+
+        # --- 簡短易讀別名 ---
+    def set_Voltage(self, channel: int, voltage: float) -> None:
+        self.set_voltage(channel, voltage)
+
+    def set_Current(self, channel: int, current: float) -> None:
+        self.set_current_limit(channel, current)
+
+    def get_Voltage(self, channel: int) -> float:
+        return self.measure_voltage(channel)
+
+    def get_Current(self, channel: int) -> float:
+        return self.measure_current(channel)
+
+    def on(self, channel: int) -> None:
+        self.output_on(channel)
+
+    def off(self, channel: int) -> None:
+        self.output_off(channel)
+
