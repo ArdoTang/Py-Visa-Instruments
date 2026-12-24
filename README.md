@@ -57,7 +57,7 @@ def run_test(sn: str = '', **options) -> tuple[list[dict], str]:
 ```
 
 ## 打包並提交給AGENTS
-在 Powershell 執行Repo_Boundle.ps1，會產出repo_boundle.txt，裡面會包含所需所有檔案的文字檔，將其餵給Agent。
+在 Powershell 執行Repo_Bundle.ps1，會產出repo_bundle.txt，裡面會包含所需所有檔案的文字檔，將其餵給Agent。
 若遇到 .ps1 檔案無法執行，執行以下程式碼：
 
 ```powershell
@@ -75,7 +75,7 @@ git ls-files -- "*.py" "*.md" "*.json" ".gitignore" | ForEach-Object {
 ```
 
 ## 跨平台首次安裝
-若在一個新環境搭建測試站，請先安裝pyhthon並執行以下，將會自動安裝所需library：
+若在一個新環境搭建測試站，請先安裝python並執行以下，將會自動安裝所需library：
 
 ```bash
 pip install -e .
