@@ -57,7 +57,7 @@ def run_test(sn: str, **options) -> tuple[list[dict], str]:
 若遇到 .ps1 檔案無法執行，執行以下程式碼：
 
 ```powershell
-F$sb = [System.Text.StringBuilder]::new()
+$sb = [System.Text.StringBuilder]::new()
 git ls-files -- "*.py" "*.md" "*.json" ".gitignore" | ForEach-Object {
     [void]$sb.AppendLine("===== FILE: $_ =====")
     [void]$sb.AppendLine((Get-Content -LiteralPath $_ -Raw -Encoding UTF8))
@@ -68,4 +68,11 @@ git ls-files -- "*.py" "*.md" "*.json" ".gitignore" | ForEach-Object {
     $sb.ToString(),
     [System.Text.UTF8Encoding]::new($false)
 )
+```
+
+## 跨平台首次安裝
+若在一個新環境搭建測試站，請先安裝pyhthon並執行以下，將會自動安裝所需library：
+
+```bash
+pip install -e .
 ```
