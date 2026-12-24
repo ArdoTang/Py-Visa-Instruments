@@ -22,7 +22,6 @@ from common.visa_base import CYAN, GREEN, RED, YELLOW, colorize
 TESTS_DIR = PROJECT_ROOT / 'tests'
 LOG_DIR = PROJECT_ROOT / 'log'
 
-
 def load_tests(tests_dir: Path = TESTS_DIR) -> dict[str, object]:
     """Scan `tests/*.py` and load modules exposing `FIELDS` and `run_test`."""
     modules: dict[str, object] = {}
@@ -35,7 +34,6 @@ def load_tests(tests_dir: Path = TESTS_DIR) -> dict[str, object]:
         if callable(getattr(mod, 'run_test', None)) and hasattr(mod, 'FIELDS'):
             modules[path.stem] = mod
     return modules
-
 
 def select_test(
     tests: dict[str, object],
@@ -101,7 +99,8 @@ def save_csv(
 ) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-    filename = root / f'{sn}_{stamp}_{status}.csv'
+    prefix = f'{sn}_' if sn else ''
+    filename = root / f'{prefix}{stamp}_{status}.csv'
     with filename.open('x', newline='', encoding='utf-8-sig') as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
@@ -124,7 +123,7 @@ def main() -> None:
     tests = load_tests()
     _, test_mod = select_test(tests, requested=args.test)
     options = parse_options(args.opt)
-    sn = confirm_sn()
+    sn = confirm_sn() if getattr(test_mod, 'REQUIRE_SN', True) else ''
 
     rows, result = test_mod.run_test(sn, **options)
     path = save_csv(sn, rows, result, test_mod.FIELDS)

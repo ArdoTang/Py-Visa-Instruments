@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## 專案概述
-本專案為 Python 3.12 儀器自動化控制與測試專案，透過 VISA 通訊層探索可用儀器、管理儀器驅動程式（目前包含 ITECH IT6412 與 Picotest M3500A），並以 `main.py` 作為統一入口自動掃描並呼叫 `tests/` 底下的各別實機測試腳本，最後將執行結果輸出為 CSV 紀錄檔。
+本專案為 Python 3.12 儀器自動化控制與測試專案，透過 VISA 通訊層探索可用儀器、管理儀器驅動程式（目前包含 ITECH IT6412 與 Picotest M3500A），並以 `main.py` 作為統一入口自動掃描並呼叫 `tests/` 底下的各別實機測試腳本，最後依各測項的 `FIELDS` 將執行結果輸出為 CSV 紀錄檔。
 
 ## 目錄與檔案結構
 ```text
@@ -14,7 +14,7 @@
 ├── selected_instrument.json  # 儲存已選定的儀器連線設定
 ├── common/
 │   ├── __init__.py
-│   └── visa_base.py          # 共用 VISA 通訊與基礎封裝類別
+│   └── visa_base.py          # 共用 VISA 通訊、基礎封裝類別與 TTY ANSI 著色工具
 ├── drivers/                  # 基於 visa_base.py 所建立，不同廠牌型號的儀器 driver
 │   ├── __init__.py
 │   ├── ITECH_IT6412.py       # ITECH IT6412 雙通道電源供應器驅動
@@ -22,7 +22,7 @@
 ├── Instrument_Guides/        # 儀器原廠操作與 SCPI 指令手冊（唯讀參考）
 │   ├── M3500A.pdf            # Picotest M3500A 手冊
 │   └── Series IT6400.pdf     # ITECH IT6400 系列手冊
-├── log/                      # 測試結果 CSV 輸出目錄（命名格式：<SN>_<YYYYMMDD>_<HHMMSS>_<PASS|FAIL>.csv）
+├── log/                      # 測試結果 CSV 輸出目錄
 └── tests/                    # 實際測試腳本目錄（每個測試項目獨立存檔，由 main.py 自動載入執行）
     └── test_test_script.py   # IT6412 + M3500A 上電序列實機測試腳本
 ```
@@ -36,15 +36,16 @@
 ## 開發與修改規範
 1. **分層架構**
    * 儀器探索與資源列表邏輯放在 `instrument_discovery.py`，選定結果統一讀寫 `selected_instrument.json`。
-   * 底層 VISA 連線、超時、查詢與錯誤處理統一維護在 `common/visa_base.py`，不要在個別驅動或測試腳本中重複實作底層連線細節。
-   * 單一儀器的 SCPI 指令與功能封裝放在 `drivers/<Vendor>_<Model>.py`，並繼承或呼叫 `common/visa_base.py`。
-   * `main.py` 以 `Path(__file__).resolve().parent` 鎖定專案根目錄與 `log/` 路徑，只負責自動探索 `tests/*.py`、選單或 `--test` 調度、輸入 `SN` 與寫入 `log/`，不要將個別測項的實機連線與量測步驟放進 `main.py`。
+   * 底層 VISA 連線、超時、查詢、錯誤處理與終端機 ANSI 著色工具（`RED`、`GREEN`、`YELLOW`、`CYAN`、`RESET`、`colorize()`）統一維護在 `common/visa_base.py`，不要在個別驅動或測試腳本中重複實作。
+   * 單一儀器的 SCPI 指令與功能封裝放在 `drivers/<Vendor>_<Model>.py`，並繼承或呼叫 `common/visa_base.py`；預設 `read_termination=None`、`write_termination='\n'`，避免 USBTMC 結尾無換行時觸發 PyVISA `UserWarning`。
+   * `main.py` 以 `Path(__file__).resolve().parent` 鎖定專案根目錄與 `log/` 路徑，只負責自動探索 `tests/*.py`、互動選單或 `--test` 調度、依測項 `REQUIRE_SN` 決定是否輸入 `SN`，以及依 `FIELDS` 寫入 `log/`，不要將個別測項的實機連線與量測步驟放進 `main.py`。
    * 實際實機測試邏輯一律獨立存檔於 `tests/` 目錄下，透過呼叫 `drivers/` 提供的介面完成控制與量測，避免寫死特定型號的原始 SCPI 字串；不保留假儀器（`Fake*`）或 `--dry-run` 模擬模式。
 2. **新增測試腳本原則（自動探索介面）**
    * 每個測試項目在 `tests/` 底下建立獨立 `.py` 檔，使用清楚的小寫蛇形命名（非 `_` 開頭，例如 `tests/power_rail_check.py`），`main.py` 會自動掃描並載入，無須手動修改註冊表。
-   * 每個測項模組必須匯出兩個介面：
-     * `FIELDS`：CSV 欄位名稱 tuple/list。
+   * 每個測項模組必須匯出兩個介面，並可依需求宣告選用設定：
+     * `FIELDS`：該測項專屬的 CSV 欄位名稱 tuple/list。
      * `run_test(sn: str, **options) -> tuple[list[dict], str]`：負責該測項的儀器連線、上電安全確認與量測流程，回傳 `(rows, status)`，其中 `status` 為 `'PASS'` 或 `'FAIL'`。
+     * `REQUIRE_SN`（選用 `bool`，預設 `True`）：設為 `False` 時，`main.py` 會跳過 `SN` 掃描提示並傳入 `sn=''`。
    * 測項專屬參數以具預設值的 keyword argument 接收（可透過 `main.py --opt KEY=VALUE` 傳入）。
 3. **新增儀器驅動原則**
    * 沿用 `drivers/<Vendor>_<Model>.py` 命名格式（例如 `ITECH_IT6412.py`）。
@@ -54,14 +55,14 @@
    * 測試腳本涉及電源輸出時，確保例外中斷或測試結束時有妥善關閉輸出與釋放 VISA 資源（`try ... finally` 與 `ExitStack`）。
    * 調整電壓、電流上限或保護參數（OVP/OCP）前，先明確列出變更數值並等待確認。
 5. **紀錄檔規範**
-   * `log/` 底下 CSV 檔名格式統一為：`<SN>_<YYYYMMDD>_<HHMMSS>_<PASS|FAIL>.csv`（由 `main.py` 依據該測項的 `FIELDS` 寫入）。
+   * `log/` 底下 CSV 檔名格式：有輸入 `SN` 時為 `<SN>_<YYYYMMDD>_<HHMMSS>_<PASS|FAIL>.csv`；`REQUIRE_SN = False`（`sn == ''`）時為 `<YYYYMMDD>_<HHMMSS>_<PASS|FAIL>.csv`（由 `main.py` 依據該測項的 `FIELDS` 寫入）。
 
 ## 常用執行指令
 ```powershell
 # 探索並更新可用儀器設定
 python instrument_discovery.py
 
-# 互動選擇並執行 tests/ 中的測試腳本（僅單一測項時自動選取）
+# 顯示互動選單並執行 tests/ 中的測試腳本（無效輸入會提示並重新詢問）
 python main.py
 
 # 直接指定測項並傳入選用參數
