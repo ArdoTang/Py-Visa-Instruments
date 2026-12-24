@@ -6,14 +6,18 @@ from __future__ import annotations
 
 import math
 import time
-from contextlib import ExitStack
 from datetime import datetime
-from common.visa_base import CYAN, YELLOW, colorize
+from common.bench import open_bench
+from common.visa_base import YELLOW, colorize
 
 CH1_STEPS = (0, 1, 2, 3, 4, 4.2)
 CURRENT_LIMIT_A = 2.0
 TARGET_V = 4.2
 TOLERANCE_V = 0.2
+BENCH_LAYOUT = {
+    'psu': 'IT6412',
+    'dmm': 'M3500A',
+}
 FIELDS = (
     'timestamp',
     'SN',
@@ -29,23 +33,6 @@ FIELDS = (
     'status',
     'error',
 )
-
-
-def discover_devices(rm) -> dict[str, str]:
-    from instrument_discovery import matches, scan
-
-    devices = scan(rm)
-    selected = {}
-    for model in ('IT6412', 'M3500A'):
-        found = matches(devices, model)
-        if len(found) != 1:
-            raise RuntimeError(
-                f'{model}: expected exactly one instrument, found {len(found)}'
-            )
-        selected[model] = next(iter(found))
-    if selected['IT6412'] == selected['M3500A']:
-        raise RuntimeError('Duplicate VISA addresses')
-    return selected
 
 
 def run_sequence(
@@ -100,7 +87,7 @@ def run_sequence(
         )
 
     def check_current(ch, step, set_v, *, record=False):
-        current = psu.measure_current(ch)
+        current = psu.get_Current(ch)
         if not math.isfinite(current):
             raise RuntimeError(f'CH{ch} invalid current reading')
         if abs(current) >= CURRENT_LIMIT_A or psu.is_ocp_active(ch):
@@ -116,7 +103,7 @@ def run_sequence(
             )
             raise RuntimeError(f'CH{ch} current limit / OCP triggered')
         if record:
-            voltage = psu.measure_voltage(ch)
+            voltage = psu.get_Voltage(ch)
             if not math.isfinite(voltage):
                 raise RuntimeError(f'CH{ch} invalid voltage reading')
             log('IT6412', ch, step, set_v, voltage, current)
@@ -139,27 +126,28 @@ def run_sequence(
         if psu.get_output_coupling():
             raise RuntimeError('Output coupling is still enabled')
         for ch in (2, 1):
-            psu.output_off(ch)
+            psu.off(ch)
             if psu.get_output_state(ch):
                 raise RuntimeError(f'CH{ch} could not be verified OFF')
         for ch in (1, 2):
-            psu.set_voltage(ch, 0)
-            psu.set_current_limit(ch, CURRENT_LIMIT_A)
+            psu.set_Voltage(ch, 0)
+            psu.set_Current(ch, CURRENT_LIMIT_A)
             psu.set_ocp(ch, True)
-        psu.output_on(1)
+        psu.on(1)
         active.add(1)
         for voltage in CH1_STEPS[1:]:
             wait_checked(1, 'CH1_PRE_STEP', voltage)
-            psu.set_voltage(1, voltage)
+            psu.set_Voltage(1, voltage)
             wait_checked(1, 'CH1_SETTLE', voltage)
             check_current(1, 'CH1_RAMP', voltage, record=True)
-        psu.set_voltage(2, TARGET_V)
-        psu.output_on(2)
+        psu.set_Voltage(2, TARGET_V)
+        psu.on(2)
         active.add(2)
         wait_checked(1, 'CH2_SETTLE', TARGET_V)
         check_current(2, 'CH2_ON', TARGET_V, record=True)
         wait_checked(1, 'DMM_SETTLE', TARGET_V)
-        measured = dmm.measure('voltage_dc')
+        dmm.setMode('VDC')
+        measured = dmm.get()
         if not math.isfinite(measured):
             raise RuntimeError('DMM invalid voltage')
         status = 'PASS' if abs(measured - TARGET_V) <= tolerance_v + 1e-9 else 'FAIL'
@@ -170,7 +158,7 @@ def run_sequence(
     finally:
         for ch in (2, 1):
             try:
-                psu.output_off(ch)
+                psu.off(ch)
                 if psu.get_output_state(ch):
                     raise RuntimeError('Output still ON')
             except Exception as exc:
@@ -180,22 +168,7 @@ def run_sequence(
 
 
 def run_test(sn: str, *, tolerance_v: float = TOLERANCE_V, input_fn=input):
-    """Discover hardware, confirm bench safety, and execute test sequence."""
-    import pyvisa
-    from drivers.ITECH_IT6412 import ITECH_IT6412
-    from drivers.Picotest_M3500A import Picotest_M3500A
-
-    rm = pyvisa.ResourceManager()
-    try:
-        addresses = discover_devices(rm)
-    finally:
-        rm.close()
-    print(f"IT6412: {colorize(addresses['IT6412'], CYAN)}")
-    print(f"M3500A: {colorize(addresses['M3500A'], CYAN)}")
+    """Discover hardware via stateless open_bench(), confirm safety, and run."""
     print(colorize('Confirm DUT wiring, polarity, 2 A OCP, output OFF, and safe test setup.', YELLOW))
-    if input_fn(f"[{colorize('Safety', YELLOW)}] Start output power[Y/N]?: ").strip().upper() != 'Y':
-        raise SystemExit('Cancelled; no output enabled')
-    with ExitStack() as stack:
-        psu = stack.enter_context(ITECH_IT6412(addresses['IT6412']))
-        dmm = stack.enter_context(Picotest_M3500A(addresses['M3500A']))
-        return run_sequence(psu, dmm, sn, tolerance_v=tolerance_v)
+    with open_bench(BENCH_LAYOUT, confirm=True, input_fn=input_fn) as bench:
+        return run_sequence(bench.psu, bench.dmm, sn, tolerance_v=tolerance_v)
