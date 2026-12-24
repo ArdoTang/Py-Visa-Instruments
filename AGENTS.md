@@ -14,7 +14,7 @@
 ├── common/
 │   ├── __init__.py
 │   └── visa_base.py          # 共用 VISA 通訊與基礎封裝類別
-├── drivers/
+├── drivers/                  # 基於 visa_base.py所建立，不同廠牌型號的儀器driver
 │   ├── __init__.py
 │   ├── ITECH_IT6412.py       # ITECH IT6412 雙通道電源供應器驅動
 │   └── Picotest_M3500A.py    # Picotest M3500A 數位電表驅動
