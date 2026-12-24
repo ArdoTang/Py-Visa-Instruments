@@ -1,5 +1,5 @@
 ﻿param(
-    [ValidateSet('', 'test', 'core', 'all', 'edit')]
+    [ValidateSet('', 'test', 'all', 'edit')]
     [string]$Mode = '',
 
     [string[]]$Extra = @(),
@@ -60,9 +60,8 @@ function Get-ProjectTree {
 if (-not $Mode) {
     $menu = @(
         @{ Key = '1'; Mode = 'test'; Desc = 'test - 寫新測項（AGENTS.md、open_bench、驅動、範例測項）' },
-        @{ Key = '2'; Mode = 'core'; Desc = 'core - 改核心架構（main.py、探索、visa_base、bench、驅動）' },
-        @{ Key = '3'; Mode = 'all';  Desc = 'all  - 整包匯出（所有 git 追蹤的 .py / .md / .gitignore）' },
-        @{ Key = '4'; Mode = 'edit'; Desc = 'edit - 自選檔案（支援單選或逗號多選，如 2,5）' }
+        @{ Key = '2'; Mode = 'all';  Desc = 'all  - 整包匯出（所有 git 追蹤的 .py / .md / .gitignore）' },
+        @{ Key = '3'; Mode = 'edit'; Desc = 'edit - 自選檔案（支援單選或逗號多選，如 2,5）' }
     )
 
     Write-Host '請選擇打包模式：' -ForegroundColor Cyan
@@ -80,7 +79,7 @@ if (-not $Mode) {
         if ($hit) {
             $Mode = $hit.Mode
         } else {
-            Write-Host "無效輸入：$choice，請輸入 1、2、3、4 或 test / core / all / edit。" -ForegroundColor Red
+            Write-Host "無效輸入：$choice，請輸入 1、2、3 或 test / all / edit。" -ForegroundColor Red
         }
     }
 }
@@ -90,20 +89,7 @@ switch ($Mode) {
         $files = @(
             'AGENTS.md',
             'common/bench.py',
-            'drivers/ITECH_IT6412.py',
-            'drivers/Picotest_M3500A.py',
-            'tests/quick_dmm_check.py'
-        )
-    }
-    'core' {
-        $files = @(
-            'AGENTS.md',
-            'main.py',
-            'instrument_discovery.py',
-            'common/bench.py',
-            'common/visa_base.py',
-            'drivers/ITECH_IT6412.py',
-            'drivers/Picotest_M3500A.py'
+            'common/visa_base.py'
         )
     }
     'all' {
