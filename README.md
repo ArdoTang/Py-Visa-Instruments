@@ -1,0 +1,54 @@
+# main.py 使用說明
+
+`main.py` 是本專案的統一測試執行入口（Python 3.12），負責自動掃描 `tests/` 底下的實機測試腳本、處理測項選擇與 `SN` 輸入，並將測試結果輸出為 CSV 紀錄檔至 `log/`。
+
+## 執行方式
+
+請在專案根目錄執行（程式內部已透過 `Path(__file__).resolve().parent` 鎖定專案根目錄與 `log/` 路徑，從其他工作目錄呼叫也可正確解析）：
+
+```powershell
+# 互動執行（tests/ 僅有單一測項時自動選取；多個測項時顯示編號選單）
+python main.py
+
+# 直接指定測項（填入 tests/ 底下檔名，不含 .py）
+python main.py --test test_test_script
+
+# 指定測項並傳入額外參數（可重複使用多個 --opt）
+python main.py --test test_test_script --opt tolerance_v=0.2
+```
+
+## CLI 參數
+
+| 參數 | 說明 |
+| --- | --- |
+| `--test <NAME>` | 指定要執行的 `tests/<NAME>.py` 測項模組名稱。未提供時，單一測項自動選取，多測項顯示互動選單。 |
+| `--opt KEY=VALUE` | 傳遞 keyword argument 給測項的 `run_test(sn, **options)`，可重複指定。數值會自動轉為 `int` 或 `float`，其餘維持 `str`。 |
+
+## 執行流程
+
+1. 掃描 `tests/*.py`，忽略檔名以 `_` 開頭的檔案，載入同時具備 `FIELDS` 與可呼叫 `run_test` 的模組。
+2. 依 `--test` 或互動選單選定測項（支援輸入編號或模組名稱）。
+3. 解析 `--opt KEY=VALUE` 參數。
+4. 提示輸入 `SN`（僅允許英數字、`_` 與 `-`，長度 1 到 64 字元）。
+5. 呼叫 `test_mod.run_test(sn, **options)`，取得 `(rows, status)`。
+6. 依測項的 `FIELDS` 將結果以 `utf-8-sig` 編碼寫入 `log/`。
+
+## CSV 輸出規範
+
+* 輸出目錄：`log/`（不存在時自動建立）
+* 檔名格式：`<SN>_<YYYYMMDD>_<HHMMSS>_<PASS|FAIL>.csv`
+* 寫入模式：獨佔建立（`open('x', ...)`），避免覆蓋既有測試紀錄。
+
+## 新增測項介面要求
+
+在 `tests/` 新增非 `_` 開頭的 `.py` 檔後，`main.py` 會自動探索載入，無須修改 `main.py`。模組需匯出以下兩個成員：
+
+```python
+FIELDS = ('timestamp', 'SN', 'status', 'error')
+
+
+def run_test(sn: str, **options) -> tuple[list[dict], str]:
+    rows = []
+    status = 'PASS'  # 'PASS' 或 'FAIL'
+    return rows, status
+```
