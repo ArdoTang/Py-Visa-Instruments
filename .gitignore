@@ -4,3 +4,4 @@ __pycache__/
 
 # Log or settings
 *.json
+log/
