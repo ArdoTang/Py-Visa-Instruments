@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "vendor": "Keysight",
+  "model": "DSOS054A",
+  "type": "oscilloscope",
+  "channels": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "connection": {
+    "timeout_ms": 5000,
+    "read_termination": null,
+    "write_termination": "\n"
+  },
+  "actions": {
+    "measure_voltage": {
+      "query": ":MEAS:VAV? DISP,CHAN{channel}",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_frequency": {
+      "query": ":MEAS:FREQ? CHAN{channel}",
+      "response": "float",
+      "unit": "Hz"
+    }
+  },
+  "verification_status": "UNVERIFIED - review SCPI against manual and hardware before output"
+}

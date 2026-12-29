@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "vendor": "Picotest",
+  "model": "M3500A",
+  "type": "dmm",
+  "channels": [],
+  "connection": {
+    "timeout_ms": 5000,
+    "read_termination": null,
+    "write_termination": "\n"
+  },
+  "actions": {
+    "measure_voltage": {
+      "query": "MEAS:VOLT:DC?",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_current": {
+      "query": "MEAS:CURR:DC?",
+      "response": "float",
+      "unit": "A"
+    }
+  },
+  "verification_status": "UNVERIFIED - review SCPI against manual and hardware before output"
+}

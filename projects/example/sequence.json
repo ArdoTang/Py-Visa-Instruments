@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "name": "Example read-only measurement",
+  "project_id": "example",
+  "steps": [
+    {
+      "id": "s1",
+      "action": "set_voltage",
+      "params": {
+        "channel": 1,
+        "value": 4.2
+      },
+      "enabled": true,
+      "role": "IT6412"
+    },
+    {
+      "id": "54279aa9",
+      "action": "set_current",
+      "params": {
+        "channel": 1,
+        "value": 2.0
+      },
+      "enabled": true,
+      "role": "IT6412"
+    },
+    {
+      "id": "925be66d",
+      "action": "output_on",
+      "params": {
+        "channel": 1
+      },
+      "enabled": true,
+      "role": "IT6412"
+    },
+    {
+      "id": "6f64163a",
+      "action": "delay",
+      "params": {
+        "seconds": 1.0
+      },
+      "enabled": true
+    },
+    {
+      "id": "1b9cc323",
+      "action": "measure_voltage",
+      "params": {
+        "channel": 1
+      },
+      "enabled": true,
+      "role": "IT6412",
+      "save_as": "Measure_V"
+    },
+    {
+      "id": "32390db9",
+      "action": "measure_current",
+      "params": {
+        "channel": 1
+      },
+      "enabled": true,
+      "role": "IT6412",
+      "save_as": "Measure_I"
+    },
+    {
+      "id": "0e3a1715",
+      "action": "output_off",
+      "params": {
+        "channel": 1
+      },
+      "enabled": true,
+      "role": "IT6412"
+    }
+  ],
+  "normal_shutdown": []
+}

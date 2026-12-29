@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "filename": "{project}_{SN}_{datetime}_{result}_{run_id}.csv",
+  "columns": [
+    "SN",
+    "Step",
+    "Item",
+    "Value",
+    "Unit",
+    "Criteria",
+    "Result"
+  ],
+  "layout": "vertical"
+}
