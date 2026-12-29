@@ -8,7 +8,7 @@
 
 ### 1. 啟動 GUI 主程式
 ```powershell
-python gui_main.py
+python main.py
 ```
 用於管理共用設備清單、編輯測試序列（Main Sequence / Normal Shutdown）、設定量測上下限、執行手動控制與檢視執行紀錄。
 
@@ -55,7 +55,7 @@ Instrument_Automation_Studio/
 │       ├── script_settings.json
 │       └── log/
 ├── tests/                        # 離線單元與 GUI 回歸測試
-├── gui_main.py                   # GUI 啟動入口
+├── main.py                   # GUI 啟動入口
 ├── pyproject.toml
 ├── README.md
 └── AGENTS.md

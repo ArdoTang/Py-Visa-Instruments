@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## 專案概述
-本專案為 Python 3.12 儀器自動化控制與測試系統（Instrument Automation Studio），已全面收斂為單一 **PySide6 GUI 序列自動化介面（`gui_main.py`）**，舊版 CLI 入口（`main.py`、`common/bench.py`、`tests/test_script.py` 與 `*.py` Driver）已淘汰移除。
+本專案為 Python 3.12 儀器自動化控制與測試系統（Instrument Automation Studio），已全面收斂為單一 **PySide6 GUI 序列自動化介面（`main.py`）**，舊版 CLI 入口（`main.py`、`common/bench.py`、`tests/test_script.py` 與 `*.py` Driver）已淘汰移除。
 
 ## 目前目錄結構
 ```text
@@ -47,7 +47,7 @@ Instrument_Automation_Studio/
 │   └── test_gui_regressions.py
 ├── .gitignore
 ├── AGENTS.md
-├── gui_main.py
+├── main.py
 ├── pyproject.toml
 ├── README.md
 └── Repo_Bundle.ps1
@@ -56,7 +56,7 @@ Instrument_Automation_Studio/
 ## 架構與設定檔規範
 
 ### 1. 套件邊界與根目錄定位
-* 程式碼本體集中於 `app/`（`app.core.*`、`app.gui.*`、`app.visa_base`、`app.instrument_discovery`）；根目錄只保留 `gui_main.py`、`Instruments/`、`Scripts/`、`tests/` 與專案設定文件。
+* 程式碼本體集中於 `app/`（`app.core.*`、`app.gui.*`、`app.visa_base`、`app.instrument_discovery`）；根目錄只保留 `main.py`、`Instruments/`、`Scripts/`、`tests/` 與專案設定文件。
 * `app/core/sequence_engine.py` 與 `app/gui/main_window.py` 位在根目錄下兩層，定位主程式根目錄一律使用 `Path(__file__).resolve().parents[2]`。
 * 完全取消 `Project`、`project.json` 與 `projects/` 概念；每份 Script 使用獨立資料夾內的 `script_settings.json`，並支援透過 `File -> Open Script` 開啟任意磁碟路徑。
 
@@ -106,7 +106,7 @@ Instrument_Automation_Studio/
 
 ## 後續待辦清單
 1. **新增複用現有核心引擎的輕量 CLI 入口（`cli_run.py`）**：
-   * 放在專案根目錄（與 `gui_main.py` 同層），直接呼叫 `app.core.sequence_engine.execute()` 與 `app.gui.log_formatter.display()`，不載入 PySide6、不恢復舊版 CLI 架構。
+   * 放在專案根目錄（與 `main.py` 同層），直接呼叫 `app.core.sequence_engine.execute()` 與 `app.gui.log_formatter.display()`，不載入 PySide6、不恢復舊版 CLI 架構。
    * 支援 `--script`（`script_settings.json` 或其資料夾，含任意外部磁碟路徑）、`--sn`、`--detail` 與 `--yes`（跳過互動安全確認提示）。
    * 以背景執行緒執行 `execute()`，捕捉 `SIGINT`（`Ctrl+C`）時僅觸發 `stop_event.set()` 等待逆序關電與回讀驗證完成；結束碼採 `0`（`PASS` / `N/A`）、`1`（`FAIL` / `ERROR`）、`2`（參數錯誤）、`130`（取消安全確認）。
    * 補寫 `cli_run.py` 離線單元測試，並同步更新 `README.md` 與目錄結構說明。
