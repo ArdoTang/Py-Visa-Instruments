@@ -4,51 +4,124 @@
   "model": "IT6432",
   "type": "power_supply",
   "channels": [
-    1,
-    2
+    1
   ],
   "connection": {
-    "timeout_ms": 5000,
+    "timeout_ms": 10000,
     "read_termination": null,
     "write_termination": "\n"
   },
   "actions": {
+    "identify": {
+      "query": "*IDN?",
+      "response": "str",
+      "unit": ""
+    },
     "set_voltage": {
-      "command": "SOUR:VOLT{channel}:LEV:IMM:AMPL {value}",
+      "command": "VOLT {value}",
       "value": {
         "minimum": 0,
         "maximum": 9,
         "unit": "V"
-      }
+      },
+      "readback": "get_voltage_setting"
+    },
+    "get_voltage_setting": {
+      "query": "VOLT?",
+      "response": "float",
+      "unit": "V"
     },
     "set_current": {
-      "command": "SOUR:CURR{channel}:LEV:IMM:AMPL {value}",
+      "command": "CURR {value}",
+      "value": {
+        "minimum": 0.002,
+        "maximum": 5.05,
+        "unit": "A"
+      },
+      "readback": "get_current_setting"
+    },
+    "get_current_setting": {
+      "query": "CURR?",
+      "response": "float",
+      "unit": "A"
+    },
+    "set_ovp": {
+      "command": "VOLT:PROT {value}",
       "value": {
         "minimum": 0,
-        "maximum": 5,
-        "unit": "A"
+        "maximum": 30,
+        "unit": "V"
+      },
+      "readback": "get_ovp_setting"
+    },
+    "get_ovp_setting": {
+      "query": "VOLT:PROT?",
+      "response": "float",
+      "unit": "V"
+    },
+    "enable_ovp": {
+      "command": "VOLT:PROT:STAT ON"
+    },
+    "disable_ovp": {
+      "command": "VOLT:PROT:STAT OFF"
+    },
+    "set_ocp": {
+      "command": "CURR:PROT:STAT ON"
+    },
+    "disable_ocp": {
+      "command": "CURR:PROT:STAT OFF"
+    },
+    "set_ocp_delay": {
+      "command": "OUTP:PROT:DEL {value}",
+      "value": {
+        "minimum": 0,
+        "maximum": 60,
+        "unit": "s"
       }
     },
+    "set_output_delay": {
+      "command": "OUTP:DEL {value}",
+      "value": {
+        "minimum": 0,
+        "maximum": 999.999,
+        "unit": "s"
+      }
+    },
+    "clear_protection": {
+      "command": "OUTP:PROT:CLE"
+    },
     "output_on": {
-      "command": "OUTP{channel}:STAT ON"
+      "command": "OUTP ON",
+      "readback": "get_output_state"
     },
     "output_off": {
-      "command": "OUTP{channel}:STAT OFF"
+      "command": "OUTP OFF",
+      "readback": "get_output_state"
     },
     "get_output_state": {
-      "query": "OUTP{channel}:STAT?",
+      "query": "OUTP?",
       "response": "bool_01",
       "unit": ""
     },
     "measure_voltage": {
-      "query": "MEAS:VOLT{channel}?",
+      "query": "MEAS:VOLT?",
       "response": "float",
       "unit": "V"
     },
     "measure_current": {
-      "query": "MEAS:CURR{channel}?",
+      "query": "MEAS:CURR?",
       "response": "float",
       "unit": "A"
+    },
+    "measure_power": {
+      "query": "MEAS:POW?",
+      "response": "float",
+      "unit": "W"
+    },
+    "measure_dvm": {
+      "query": "MEAS:DVM?",
+      "response": "float",
+      "unit": "V"
     }
   },
   "verification_status": "UNVERIFIED - review SCPI against manual and hardware before output"

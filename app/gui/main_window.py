@@ -107,6 +107,9 @@ class Window(QMainWindow):
         self.manual_dialog = None
         self.manual_closing = False
 
+        self.settings = InstrumentEditor(ROOT)
+        self.settings.profile_updated.connect(self.on_profile_updated)
+
         outer = QWidget()
         self.setCentralWidget(outer)
         layout = QVBoxLayout(outer)
@@ -218,6 +221,10 @@ class Window(QMainWindow):
 
         self._ensure_default_files()
         self.load_script()
+
+    def on_profile_updated(self, action_name: str):
+        self.sequence.set_profiles(self.bindings, ROOT)
+        self.log.append(f'Profile updated with action "{action_name}"; action menus refreshed')
 
     @staticmethod
     def _default_settings(name):

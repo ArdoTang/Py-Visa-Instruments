@@ -31,7 +31,7 @@
         "action": "set_current",
         "params": {
           "channel": 1,
-          "value": 2.0
+          "value": 1.0
         },
         "enabled": true,
         "role": "IT6412"

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 from app.core.instrument_driver import load_profile
 from app.core.sequence_engine import resolve_profile_path
+from app.gui.command_tester import CommandTesterDialog
 
 
 class DiscoveryWorker(QThread):
@@ -64,6 +65,7 @@ class DevicePicker(QDialog):
 
 
 class InstrumentEditor(QWidget):
+    profile_updated = Signal(str)
     def __init__(self, root, parent=None):
         super().__init__(parent)
         self.root = Path(root).resolve()
@@ -97,10 +99,34 @@ class InstrumentEditor(QWidget):
         self.scan_button.clicked.connect(self.scan_and_select)
         row.addWidget(self.scan_button)
         self.clear_button = QPushButton('Clear Binding')
+        self.command_button = QPushButton('Test && Save Command...')
+        self.command_button.clicked.connect(self.open_command_tester)
+        layout.addWidget(self.command_button)
         self.clear_button.clicked.connect(self.clear_binding)
         row.addWidget(self.clear_button)
         self.profile.currentIndexChanged.connect(self.show_profile)
         layout.addStretch()
+        
+    def open_command_tester(self):
+        owner = self.window()
+        if getattr(owner, 'worker', None) and owner.worker.isRunning():
+            QMessageBox.warning(self, 'Busy', 'Stop the running sequence before testing commands.')
+            return
+        if getattr(owner, 'manual', None) and owner.manual.isRunning():
+            QMessageBox.warning(self, 'Busy', 'Disconnect Manual Control before testing commands.')
+            return
+
+        profile_path = self.profile.currentData()
+        if not profile_path:
+            QMessageBox.warning(self, 'Profile required', 'Select an instrument Profile first.')
+            return
+        dlg = CommandTesterDialog(Path(profile_path), self.address.text().strip(), self)
+        dlg.profile_saved.connect(self.on_profile_saved)
+        dlg.exec()
+
+    def on_profile_saved(self, action_name: str):
+        self.show_profile()
+        self.profile_updated.emit(action_name)
 
     def available_profiles(self):
         return sorted((self.root / 'Instruments' / 'drivers').glob('*.json'))

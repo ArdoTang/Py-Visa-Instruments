@@ -10,15 +10,169 @@
     "write_termination": "\n"
   },
   "actions": {
+    "identify": {
+      "query": "*IDN?",
+      "response": "str",
+      "unit": ""
+    },
     "measure_voltage": {
       "query": "MEAS:VOLT:DC?",
       "response": "float",
       "unit": "V"
     },
+    "measure_voltage_ac": {
+      "query": "MEAS:VOLT:AC?",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_voltage_ratio": {
+      "query": "MEAS:VOLT:DC:RAT?",
+      "response": "float",
+      "unit": ""
+    },
     "measure_current": {
       "query": "MEAS:CURR:DC?",
       "response": "float",
       "unit": "A"
+    },
+    "measure_current_ac": {
+      "query": "MEAS:CURR:AC?",
+      "response": "float",
+      "unit": "A"
+    },
+    "measure_resistance_2w": {
+      "query": "MEAS:RES?",
+      "response": "float",
+      "unit": "ohm"
+    },
+    "measure_resistance_4w": {
+      "query": "MEAS:FRES?",
+      "response": "float",
+      "unit": "ohm"
+    },
+    "measure_frequency": {
+      "query": "MEAS:FREQ?",
+      "response": "float",
+      "unit": "Hz"
+    },
+    "measure_period": {
+      "query": "MEAS:PER?",
+      "response": "float",
+      "unit": "s"
+    },
+    "measure_continuity": {
+      "query": "MEAS:CONT?",
+      "response": "float",
+      "unit": "ohm"
+    },
+    "measure_diode": {
+      "query": "MEAS:DIOD?",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_temperature_rtd": {
+      "query": "MEAS:TEMP?",
+      "response": "float",
+      "unit": "C"
+    },
+    "measure_temperature_tc": {
+      "query": "MEAS:TCO?",
+      "response": "float",
+      "unit": "C"
+    },
+    "read_measurement": {
+      "query": "READ?",
+      "response": "float",
+      "unit": ""
+    },
+    "initiate": {
+      "command": "INIT"
+    },
+    "set_dcv_nplc": {
+      "command": "SENS:VOLT:DC:NPLC {value}",
+      "value": {
+        "minimum": 0.02,
+        "maximum": 10,
+        "unit": "PLC"
+      },
+      "readback": "get_dcv_nplc"
+    },
+    "get_dcv_nplc": {
+      "query": "SENS:VOLT:DC:NPLC?",
+      "response": "float",
+      "unit": "PLC"
+    },
+    "set_dci_nplc": {
+      "command": "SENS:CURR:DC:NPLC {value}",
+      "value": {
+        "minimum": 0.02,
+        "maximum": 10,
+        "unit": "PLC"
+      },
+      "readback": "get_dci_nplc"
+    },
+    "get_dci_nplc": {
+      "query": "SENS:CURR:DC:NPLC?",
+      "response": "float",
+      "unit": "PLC"
+    },
+    "set_ac_bandwidth": {
+      "command": "SENS:DET:BAND {value}",
+      "value": {
+        "minimum": 3,
+        "maximum": 200,
+        "unit": "Hz"
+      },
+      "readback": "get_ac_bandwidth"
+    },
+    "get_ac_bandwidth": {
+      "query": "SENS:DET:BAND?",
+      "response": "float",
+      "unit": "Hz"
+    },
+    "set_trigger_delay": {
+      "command": "TRIG:DEL {value}",
+      "value": {
+        "minimum": 0,
+        "maximum": 3600,
+        "unit": "s"
+      },
+      "readback": "get_trigger_delay"
+    },
+    "get_trigger_delay": {
+      "query": "TRIG:DEL?",
+      "response": "float",
+      "unit": "s"
+    },
+    "set_sample_count": {
+      "command": "SAMP:COUN {value}",
+      "value": {
+        "minimum": 1,
+        "maximum": 50000,
+        "unit": ""
+      },
+      "readback": "get_sample_count"
+    },
+    "get_sample_count": {
+      "query": "SAMP:COUN?",
+      "response": "float",
+      "unit": ""
+    },
+    "get_terminals": {
+      "query": "ROUT:TERM?",
+      "response": "str",
+      "unit": ""
+    },
+    "get_system_error": {
+      "query": "SYST:ERR?",
+      "response": "str",
+      "unit": ""
+    },
+    "set_remote": {
+      "command": "SYST:REM"
+    },
+    "set_local": {
+      "command": "SYST:LOC"
     }
   },
   "verification_status": "UNVERIFIED - review SCPI against manual and hardware before output"

@@ -10,20 +10,269 @@
     4
   ],
   "connection": {
-    "timeout_ms": 5000,
+    "timeout_ms": 10000,
     "read_termination": null,
     "write_termination": "\n"
   },
   "actions": {
-    "measure_voltage": {
-      "query": ":MEAS:VAV? DISP,CHAN{channel}",
+    "identify": {
+      "query": "*IDN?",
+      "response": "str",
+      "unit": ""
+    },
+    "run": {
+      "command": ":RUN"
+    },
+    "stop": {
+      "command": ":STOP"
+    },
+    "single": {
+      "command": ":SINGle"
+    },
+    "digitize": {
+      "command": ":DIGitize"
+    },
+    "digitize_channel": {
+      "command": ":DIGitize CHANnel{channel}"
+    },
+    "autoscale": {
+      "command": ":AUToscale"
+    },
+    "clear_display": {
+      "command": ":CDISplay"
+    },
+    "clear_status": {
+      "command": "*CLS"
+    },
+    "clear_measurements": {
+      "command": ":MEASure:CLEar"
+    },
+    "set_header_off": {
+      "command": ":SYSTem:HEADer OFF"
+    },
+    "set_sendvalid_off": {
+      "command": ":MEASure:SENDvalid OFF"
+    },
+    "channel_display_on": {
+      "command": ":CHANnel{channel}:DISPlay ON",
+      "readback": "get_channel_display"
+    },
+    "channel_display_off": {
+      "command": ":CHANnel{channel}:DISPlay OFF",
+      "readback": "get_channel_display"
+    },
+    "get_channel_display": {
+      "query": ":CHANnel{channel}:DISPlay?",
+      "response": "bool_01",
+      "unit": ""
+    },
+    "set_channel_input_dc_1m": {
+      "command": ":CHANnel{channel}:INPut DC"
+    },
+    "set_channel_input_dc_50": {
+      "command": ":CHANnel{channel}:INPut DC50"
+    },
+    "set_channel_input_ac_1m": {
+      "command": ":CHANnel{channel}:INPut AC"
+    },
+    "set_channel_bwlimit_off": {
+      "command": ":CHANnel{channel}:BWLimit OFF"
+    },
+    "set_channel_bwlimit_20m": {
+      "command": ":CHANnel{channel}:BWLimit 20e6"
+    },
+    "set_channel_bwlimit_200m": {
+      "command": ":CHANnel{channel}:BWLimit 200e6"
+    },
+    "set_channel_scale": {
+      "command": ":CHANnel{channel}:SCALe {value}",
+      "value": {
+        "minimum": 0.001,
+        "maximum": 10.0,
+        "unit": "V/div"
+      },
+      "readback": "get_channel_scale"
+    },
+    "get_channel_scale": {
+      "query": ":CHANnel{channel}:SCALe?",
+      "response": "float",
+      "unit": "V/div"
+    },
+    "set_channel_range": {
+      "command": ":CHANnel{channel}:RANGe {value}",
+      "value": {
+        "minimum": 0.008,
+        "maximum": 80.0,
+        "unit": "V"
+      },
+      "readback": "get_channel_range"
+    },
+    "get_channel_range": {
+      "query": ":CHANnel{channel}:RANGe?",
       "response": "float",
       "unit": "V"
     },
+    "set_channel_offset": {
+      "command": ":CHANnel{channel}:OFFSet {value}",
+      "value": {
+        "minimum": -100.0,
+        "maximum": 100.0,
+        "unit": "V"
+      },
+      "readback": "get_channel_offset"
+    },
+    "get_channel_offset": {
+      "query": ":CHANnel{channel}:OFFSet?",
+      "response": "float",
+      "unit": "V"
+    },
+    "set_channel_skew": {
+      "command": ":CHANnel{channel}:PROBe:SKEW {value}",
+      "value": {
+        "minimum": -0.001,
+        "maximum": 0.001,
+        "unit": "s"
+      },
+      "readback": "get_channel_skew"
+    },
+    "get_channel_skew": {
+      "query": ":CHANnel{channel}:PROBe:SKEW?",
+      "response": "float",
+      "unit": "s"
+    },
+    "set_timebase_scale": {
+      "command": ":TIMebase:SCALe {value}",
+      "value": {
+        "minimum": 1e-10,
+        "maximum": 50.0,
+        "unit": "s/div"
+      },
+      "readback": "get_timebase_scale"
+    },
+    "get_timebase_scale": {
+      "query": ":TIMebase:SCALe?",
+      "response": "float",
+      "unit": "s/div"
+    },
+    "set_trigger_edge_source": {
+      "command": ":TRIGger:EDGE:SOURce CHANnel{channel}"
+    },
+    "set_trigger_sweep_auto": {
+      "command": ":TRIGger:SWEep AUTO"
+    },
+    "set_trigger_sweep_triggered": {
+      "command": ":TRIGger:SWEep TRIGgered"
+    },
+    "trigger_level_fifty": {
+      "command": ":TRIGger:LEVel:FIFTy"
+    },
+    "force_trigger": {
+      "command": ":TRIGger:FORCe"
+    },
+    "get_pder": {
+      "query": ":PDER?",
+      "response": "bool_01",
+      "unit": ""
+    },
+    "get_system_error": {
+      "query": ":SYSTem:ERRor?",
+      "response": "str",
+      "unit": ""
+    },
     "measure_frequency": {
-      "query": ":MEAS:FREQ? CHAN{channel}",
+      "query": ":MEASure:FREQuency? CHANnel{channel}",
       "response": "float",
       "unit": "Hz"
+    },
+    "measure_period": {
+      "query": ":MEASure:PERiod? CHANnel{channel}",
+      "response": "float",
+      "unit": "s"
+    },
+    "measure_vpp": {
+      "query": ":MEASure:VPP? CHANnel{channel}",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_vmax": {
+      "query": ":MEASure:VMAX? CHANnel{channel}",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_vmin": {
+      "query": ":MEASure:VMIN? CHANnel{channel}",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_vamplitude": {
+      "query": ":MEASure:VAMPlitude? CHANnel{channel}",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_vtop": {
+      "query": ":MEASure:VTOP? CHANnel{channel}",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_vbase": {
+      "query": ":MEASure:VBASe? CHANnel{channel}",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_vaverage": {
+      "query": ":MEASure:VAVerage? DISPlay,CHANnel{channel}",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_vrms_dc": {
+      "query": ":MEASure:VRMS? DISPlay,DC,CHANnel{channel},VOLT",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_vrms_ac": {
+      "query": ":MEASure:VRMS? DISPlay,AC,CHANnel{channel},VOLT",
+      "response": "float",
+      "unit": "V"
+    },
+    "measure_duty_cycle": {
+      "query": ":MEASure:DUTYcycle? CHANnel{channel}",
+      "response": "float",
+      "unit": "%"
+    },
+    "measure_pwidth": {
+      "query": ":MEASure:PWIDth? CHANnel{channel}",
+      "response": "float",
+      "unit": "s"
+    },
+    "measure_nwidth": {
+      "query": ":MEASure:NWIDth? CHANnel{channel}",
+      "response": "float",
+      "unit": "s"
+    },
+    "measure_rise_time": {
+      "query": ":MEASure:RISetime? CHANnel{channel}",
+      "response": "float",
+      "unit": "s"
+    },
+    "measure_fall_time": {
+      "query": ":MEASure:FALLtime? CHANnel{channel}",
+      "response": "float",
+      "unit": "s"
+    },
+    "measure_overshoot": {
+      "query": ":MEASure:OVERshoot? CHANnel{channel}",
+      "response": "float",
+      "unit": "%"
+    },
+    "measure_preshoot": {
+      "query": ":MEASure:PREShoot? CHANnel{channel}",
+      "response": "float",
+      "unit": "%"
+    },
+    "measure_undershoot": {
+      "query": ":MEASure:UNDershoot? CHANnel{channel}",
+      "response": "float",
+      "unit": "%"
     }
   },
   "verification_status": "UNVERIFIED - review SCPI against manual and hardware before output"
