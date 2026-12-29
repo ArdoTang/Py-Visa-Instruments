@@ -1,11 +1,11 @@
 {
   "IT6412": {
-    "profile": "../../drivers/profiles/ITECH_IT6412.json",
+    "profile": "Instruments/drivers/ITECH_IT6412.json",
     "serial": "802433072737330029",
     "address": "USB0::0x2EC7::0x6412::802433072737330029::INSTR"
   },
   "M3500A": {
-    "profile": "../../drivers/profiles/Picotest_M3500A.json",
+    "profile": "Instruments/drivers/Picotest_M3500A.json",
     "serial": "TW00033651",
     "address": "USB0::0x164E::0x0DAD::TW00033651::INSTR"
   }

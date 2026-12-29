@@ -1,5 +1,5 @@
 import unittest
-from core.criteria_engine import evaluate
+from app.core.criteria_engine import evaluate
 class CriteriaRegressions(unittest.TestCase):
     def test_range_and_failure(self):
         rule={'type':'range','minimum':4.0,'maximum':4.4,'inclusive':True}

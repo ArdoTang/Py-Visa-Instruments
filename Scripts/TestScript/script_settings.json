@@ -1,0 +1,24 @@
+{
+  "schema_version": 2,
+  "script": {
+    "name": "Script_A",
+    "description": ""
+  },
+  "sequence": {
+    "steps": [],
+    "normal_shutdown": []
+  },
+  "criteria": {},
+  "log_template": {
+    "filename": "{SN}_{datetime}_{result}_{run_id}.csv",
+    "columns": [
+      "SN",
+      "Step",
+      "Item",
+      "Value",
+      "Unit",
+      "Criteria",
+      "Result"
+    ]
+  }
+}

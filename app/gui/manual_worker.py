@@ -1,7 +1,7 @@
 """Queued, single-owner hardware I/O thread."""
 from queue import Queue
 from PySide6.QtCore import QThread, Signal
-from core.manual_control import ManualBench
+from app.core.manual_control import ManualBench
 class ManualWorker(QThread):
     event=Signal(dict);reply=Signal(str,object);failed=Signal(str,str)
     def __init__(self,folder):

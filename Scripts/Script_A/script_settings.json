@@ -1,0 +1,126 @@
+{
+  "schema_version": 2,
+  "script": {
+    "name": "Script_A",
+    "description": ""
+  },
+  "sequence": {
+    "steps": [
+      {
+        "id": "2a61e0e3",
+        "action": "set_voltage",
+        "params": {
+          "channel": 1,
+          "value": 1.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "62cb7c4b",
+        "action": "set_voltage",
+        "params": {
+          "channel": 2,
+          "value": 2.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "d2c27da5",
+        "action": "set_current",
+        "params": {
+          "channel": 1,
+          "value": 2.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "c16d6383",
+        "action": "set_current",
+        "params": {
+          "channel": 2,
+          "value": 1.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "5a812484",
+        "action": "output_on",
+        "params": {
+          "channel": 1
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "e2e48ac1",
+        "action": "output_on",
+        "params": {
+          "channel": 2
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "bb4e35e6",
+        "action": "delay",
+        "params": {
+          "seconds": 1.0
+        },
+        "enabled": true
+      },
+      {
+        "id": "69d07b68",
+        "action": "measure_voltage",
+        "params": {},
+        "enabled": true,
+        "role": "M3500A",
+        "save_as": "M_V"
+      },
+      {
+        "id": "868ea1cf",
+        "action": "measure_current",
+        "params": {},
+        "enabled": true,
+        "role": "M3500A",
+        "save_as": "M_I"
+      }
+    ],
+    "normal_shutdown": []
+  },
+  "criteria": {
+    "M_V": {
+      "unit": "V",
+      "criteria": {
+        "type": "target_tolerance",
+        "target": 0.0,
+        "tolerance": 0.1
+      },
+      "fail_action": "stop_shutdown"
+    },
+    "M_I": {
+      "unit": "A",
+      "criteria": {
+        "type": "target_tolerance",
+        "target": 0.0,
+        "tolerance": 0.1
+      },
+      "fail_action": "stop_shutdown"
+    }
+  },
+  "log_template": {
+    "filename": "{SN}_{datetime}_{result}_{run_id}.csv",
+    "columns": [
+      "SN",
+      "Step",
+      "Item",
+      "Value",
+      "Unit",
+      "Criteria",
+      "Result"
+    ]
+  }
+}
