@@ -10,8 +10,15 @@ from app.core.criteria_engine import evaluate
 from app.core.instrument_driver import Instrument, load_profile
 from app.core.log_manager import write_customer
 from app.core.safety_manager import SafetyManager
+import sys
+from pathlib import Path
 
-APP_ROOT = Path(__file__).resolve().parents[2]
+def get_app_root() -> Path:
+    if getattr(sys, 'frozen', False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[2]
+
+APP_ROOT = get_app_root()
 
 
 class Stopped(Exception):

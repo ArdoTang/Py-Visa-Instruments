@@ -1,9 +1,9 @@
 """Lightweight JSON-based UI translation helper."""
-import json
+import json, sys
 from pathlib import Path
 from PySide6.QtCore import QSettings
 
-LOCALES_DIR = Path(__file__).resolve().parent / 'locales'
+LOCALES_DIR = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[2])) / 'app' / 'gui' / 'locales'
 AVAILABLE_LANGUAGES = {
     'en': 'English',
     'zh_TW': '繁體中文',

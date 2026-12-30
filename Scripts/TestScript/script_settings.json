@@ -277,7 +277,7 @@
         "params": {
           "channel": 1
         },
-        "enabled": true,
+        "enabled": false,
         "role": "IT6412"
       },
       {
@@ -286,7 +286,25 @@
         "params": {
           "channel": 2
         },
-        "enabled": true,
+        "enabled": false,
+        "role": "IT6412"
+      },
+      {
+        "id": "c6f5c837",
+        "action": "output_off",
+        "params": {
+          "channel": 1
+        },
+        "enabled": false,
+        "role": "IT6412"
+      },
+      {
+        "id": "1f0d81cc",
+        "action": "output_off",
+        "params": {
+          "channel": 2
+        },
+        "enabled": false,
         "role": "IT6412"
       }
     ]

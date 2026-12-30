@@ -1,6 +1,13 @@
 import json
 import subprocess
 import sys
+from pathlib import Path
+
+def get_app_root() -> Path:
+    if getattr(sys, 'frozen', False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[2]
+
 import threading
 import uuid
 from datetime import datetime
@@ -50,7 +57,7 @@ from app.gui.i18n import (
 )
 from app.gui.log_template_dialog import LogTemplateDialog
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = get_app_root()
 INSTRUMENTS_DIR = ROOT / 'Instruments'
 INSTRUMENTS_FILE = INSTRUMENTS_DIR / 'instruments.json'
 DRIVERS_DIR = INSTRUMENTS_DIR / 'drivers'
@@ -324,7 +331,9 @@ class Window(QMainWindow):
             return
         set_language(code)
         QSettings('InstrumentAutomationStudio', 'GUI').sync()
-        subprocess.Popen([sys.executable, str(ROOT / 'main.py')], cwd=str(ROOT))
+        cmd = ([sys.executable] if getattr(sys, 'frozen', False) else [sys.executable, str(ROOT / 'main.py')])
+        subprocess.Popen(cmd, cwd=str(ROOT))
+
         self.close()
 
     def changeEvent(self, event):
