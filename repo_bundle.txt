@@ -10,11 +10,18 @@
 │   │   ├── safety_manager.py
 │   │   └── sequence_engine.py
 │   ├── gui/
+│   │   ├── locales/
+│   │   │   ├── en.json
+│   │   │   ├── id.json
+│   │   │   ├── vi.json
+│   │   │   └── zh_TW.json
 │   │   ├── __init__.py
 │   │   ├── command_tester.py
 │   │   ├── criteria_editor.py
+│   │   ├── i18n.py
 │   │   ├── instrument_editor.py
 │   │   ├── log_formatter.py
+│   │   ├── log_template_dialog.py
 │   │   ├── main_window.py
 │   │   ├── manual_worker.py
 │   │   └── sequence_editor.py
@@ -39,8 +46,6 @@
 │   │   └── Picotest_M3500A.json
 │   └── instruments.json
 ├── Scripts/
-│   ├── Script_A/
-│   │   └── script_settings.json
 │   └── TestScript/
 │       └── script_settings.json
 ├── tests/
@@ -52,6 +57,7 @@
 ├── .gitignore
 ├── AGENTS.md
 ├── main.py
+├── patch_i18n.ps1
 ├── pyproject.toml
 ├── README.md
 └── Repo_Bundle.ps1
@@ -73,7 +79,7 @@ selected_instrument.json
 # AGENTS.md
 
 ## 專案概述
-本專案為 Python 3.12 儀器自動化控制與測試系統（Instrument Automation Studio），已全面收斂為單一 **PySide6 GUI 序列自動化介面（`main.py`）**，舊版 CLI 入口（`main.py`、`common/bench.py`、`tests/test_script.py` 與 `*.py` Driver）已淘汰移除。
+本專案為 Python 3.12 儀器自動化控制與測試系統（Instrument Automation Studio），已全面收斂為單一 **PySide6 GUI 序列自動化介面（`main.py`）**，舊版 CLI 入口（`common/bench.py`、`tests/test_script.py` 與 `*.py` Driver）已淘汰移除。
 
 ## 目前目錄結構
 ```text
@@ -92,19 +98,22 @@ Instrument_Automation_Studio/
 │   │   └── sequence_engine.py    # 序列驗證、執行與 Log 寫入引擎
 │   └── gui/
 │       ├── __init__.py
+│       ├── command_tester.py     # 獨立 SCPI 範本測試與寫入 Profile 對話框
 │       ├── criteria_editor.py    # 單項 Criteria 設定對話框
 │       ├── instrument_editor.py  # 儀器角色綁定與 VISA 掃描選台
 │       ├── log_formatter.py      # GUI 執行紀錄格式化顯示
+│       ├── log_template_dialog.py # log_template.columns CSV 欄位增刪與排序對話框
 │       ├── main_window.py        # PySide6 主視窗（File / Paths 選單）
 │       ├── manual_worker.py      # 手動控制背景執行緒佇列
 │       └── sequence_editor.py    # Main Sequence / Normal Shutdown 視覺化表格
 ├── Instruments/
+│   ├── doc/                      # 儀器原廠 SCPI 手冊 PDF
 │   ├── instruments.json          # 全域共用設備清單（Logical Role -> profile/serial/address）
 │   └── drivers/
-│       ├── ITECH_IT6412.json     # 各型號 SCPI Profile（schema_version: 1）
-│       ├── ITECH_IT6432.json
-│       ├── Keysight_DSOS054A.json
-│       └── Picotest_M3500A.json
+│       ├── ITECH_IT6412.json     # 雙通道 PSU Profile（schema_version: 1, channels:）
+│       ├── ITECH_IT6432.json     # 單通道 PSU Profile（schema_version: 1, channels: [1]，指令無 {channel}）
+│       ├── Keysight_DSOS054A.json # 4 通道示波器 Profile（schema_version: 1, channels:）
+│       └── Picotest_M3500A.json  # DMM Profile（schema_version: 1, channels: []）
 ├── Scripts/
 │   ├── Script_A/
 │   │   ├── script_settings.json  # 單檔腳本設定（schema_version: 2）
@@ -116,7 +125,8 @@ Instrument_Automation_Studio/
 │   ├── __init__.py
 │   ├── test_core_engine.py
 │   ├── test_criteria_regressions.py
-│   └── test_gui_regressions.py
+│   ├── test_gui_regressions.py
+│   └── test_profiles.py
 ├── .gitignore
 ├── AGENTS.md
 ├── main.py
@@ -131,14 +141,15 @@ Instrument_Automation_Studio/
 * 程式碼本體集中於 `app/`（`app.core.*`、`app.gui.*`、`app.visa_base`、`app.instrument_discovery`）；根目錄只保留 `main.py`、`Instruments/`、`Scripts/`、`tests/` 與專案設定文件。
 * `app/core/sequence_engine.py` 與 `app/gui/main_window.py` 位在根目錄下兩層，定位主程式根目錄一律使用 `Path(__file__).resolve().parents[2]`。
 * 完全取消 `Project`、`project.json` 與 `projects/` 概念；每份 Script 使用獨立資料夾內的 `script_settings.json`，並支援透過 `File -> Open Script` 開啟任意磁碟路徑。
+* 啟動時透過 `QSettings('InstrumentAutomationStudio', 'GUI')` 讀取 `last_script_path`；檔案存在則自動載入，否則維持空白草稿（`self.script_path = None`），不再自動建立預設 `Scripts/Script_A/`。
 
 ### 2. 全域共用設備與驅動（`Instruments/`）
 * `Instruments/instruments.json` 最外層直接以 `Logical Role` 為 key，對應包含 `profile`、`serial` 與 `address` 的物件（不包外層 `instruments` 鍵）。
 * `profile` 統一儲存相對於主程式根目錄的路徑（例如 `Instruments/drivers/ITECH_IT6412.json`），載入時一律相對於 `APP_ROOT` 解析，確保開啟外部路徑的 Script 時仍共用同一份設備清單。
 * SCPI Profile（`*.json`）存放於 `Instruments/drivers/`，由 `app/core/instrument_driver.py` 的 `load_profile()` 驗證（禁止換行、分號與未知佔位符，僅允許 `{channel}` 與 `{value}`）。
 
-### 3. 單檔腳本設定（`script_settings.json`）
-* 整合原本的序列、關電、Criteria 與 Log 模板為單一 `script_settings.json`（`schema_version: 2`），讀寫皆整份 JSON 一次處理：
+### 3. 單檔腳本設定與步驟級 Criteria（`script_settings.json`）
+* 整合序列、關電、Criteria 與 Log 模板為單一 `script_settings.json`（`schema_version: 2`），讀寫皆整份 JSON 一次處理：
 ```json
 {
   "schema_version": 2,
@@ -158,30 +169,49 @@ Instrument_Automation_Studio/
 }
 ```
 * `script_settings.json` 只引用 `Logical Role`，嚴禁複製儀器序號、VISA 位址或 Profile 內容。
+* 量測步驟支援將判定規則直接存於步驟自身的 `step['criteria']`，UI 以隱藏的 `Step ID`（第 8 欄）為 key 綁定，允許不同量測列共用相同 `Save As`（例如多個電壓點皆命名為 `M_V`）而不互相覆蓋。
+* 執行期優先讀取 `s.get('criteria')`，不存在時才退回頂層 `criteria.get(mid)`；`Window.load_script()` 必須先呼叫 `set_criteria()` 再呼叫 `load_data()`。
+* 讀檔與驗證透過 `normalize_step_ids()` 與 `ensure_unique_step_ids()` 自動補齊缺漏或重複的 `id`。
 
 ### 4. Log 儲存規則（自動跟隨 Script）
-* 不設全域 `Log Path`，Log 目錄自動指向目前開啟的 `script_settings.json` 同層的 `log/`（例如 `D:\Test\Script_A\log\`）。
+* 不設全域 `Log Path`，Log 目錄自動指向目前開啟的 `script_settings.json` 同層的 `log/`（例如 `D:\Test\Script_A\log\`）；未開啟 Script 時，`Manual Control` 暫存於 `Scripts/_manual_log/`。
 * 不建立 `SN` 子資料夾；所有 `SN` 的 `.csv` 報表與 `_execution.jsonl` 執行紀錄並存於同層 `log/`，共用 8 碼 `run_id`（`uuid.uuid4().hex[:8]`）搭配 `SN` 與時間戳避免覆蓋。
-* `app/core/log_manager.py` 僅允許 `{'SN', 'datetime', 'result', 'run_id'}` 四個檔名 token。
+* `app/core/log_manager.py` 僅允許 `{'SN', 'datetime', 'result', 'run_id'}` 四個檔名 token；`Step` 欄寫入 1-based 步驟列號，`Criteria` 欄透過 `format_criteria()` 輸出可讀字串（如 `1.0 +/- 0.1 V`、`0.9 ~ 1.1 V`、`>= 0.9 V`、`<= 1.1 V`），並以 `used_indices` 逐筆配對同名 `Save As`。
 
-### 5. GUI 選單分工（`app/gui/main_window.py`）
+### 5. GUI 選單與工具列分工（`app/gui/main_window.py`）
 * **`File`**：`New Script`、`Open Script`、`Save Script`、`Save Script As`、`New Instrument Profile`
 * **`Paths`**：`Open Script Folder`、`Open Script Settings`、`Open Instruments Folder`、`Open Instruments Settings`、`Open Driver Profiles`、`Open Log Folder`
+* **序列底部按鈕列**：`Reload Script`（切回視窗時以 `mtime_ns` 偵測外部變更並標示 `*`）、`Log Columns`、`Save Script`、`Save As`。
+* **儀器設定面板**：提供 `Test && Save Command...` 開啟獨立 `CommandTesterDialog`，背景執行緒實測通過後才可寫入共用 Profile JSON 並刷新下拉選單。
 
 ### 6. 硬體安全與驗證規範
 * 底層 VISA 連線、超時與例外封裝統一維護於 `app/visa_base.py`；預設 `read_termination=None`、`write_termination='\n'`。
 * 即時儀器探索（唯讀 `*IDN?`）統一維護於 `app/instrument_discovery.py`；GUI 掃描、序列執行與手動控制一律在背景 `QThread` 中執行。
 * 所有電源輸出操作必須經由 `app/core/safety_manager.py`，在正常結束、停止或例外中斷時依開啟的相反順序關閉輸出並回讀驗證。
 * 回歸測試指令：
-  * `python -m unittest tests.test_core_engine tests.test_criteria_regressions`
-  * `QT_QPA_PLATFORM=offscreen python -m unittest tests.test_gui_regressions`
+  * `python -m unittest tests.test_core_engine tests.test_criteria_regressions tests.test_profiles -v`
+  * `cmd /c "set QT_QPA_PLATFORM=offscreen&& python -m unittest tests.test_gui_regressions"`
+
+## 目前修改進度（2026-12-30）
+* 已完成 `app/` 套件重構、根目錄 `parents[2]` 定位、`load_bench()` 扁平結構驗證與舊版 CLI 清理。
+* 已補齊 4 份 SCPI Profile JSON（`ITECH_IT6412`、`ITECH_IT6432`、`Picotest_M3500A`、`Keysight_DSOS054A`）並新增 `tests/test_profiles.py`。
+* 已新增 `app/gui/command_tester.py`（SCPI 單條測試與寫入 Profile）與 `app/gui/log_template_dialog.py`（編輯 `log_template.columns`）。
+* 已完成隱藏 `Step ID` 欄、ID 自動去重、步驟級 `step['criteria']` 綁定（支援同名 `M_V`）、`mtime_ns` 外部變更提醒（`Reload Script *`）與底部 `Save As` 按鈕。
+* 已修復 CSV `Step` 欄改記 1-based 列號、`used_indices` 同名量測逐筆配對與 `format_criteria()` 可讀格式輸出，並加上啟動記憶 `last_script_path` 與 `self.script_path = None` 防呆。
 
 ## 後續待辦清單
-1. **新增複用現有核心引擎的輕量 CLI 入口（`cli_run.py`）**：
+1. **補齊離線回歸測試**：
+   * 在 `tests/test_core_engine.py` 補上 `format_criteria()`（含 `range`、`minimum`、`maximum`、`target_tolerance`、`inclusive=False`）與同名 `M_V` 逐筆輸出測試。
+   * 在 `tests/test_gui_regressions.py` 補上 `self.script_path = None` 時各路徑操作與 `validate_script()` 的防呆測試。
+   * 新增 `tests/test_command_tester.py`，驗證 `validate_template()`、`render_command()` 與寫入驗證失敗時自動還原 JSON。
+2. **清理 `.gitignore` 與精簡殘留程式碼**：
+   * 更新 `.gitignore`，移除舊版 `projects/*/` 與 `selected_instrument.json`，改忽略 `Scripts/*/log/`、`*.egg-info/` 與 `repo_bundle*.txt`。
+   * 移除 `app/instrument_discovery.py` 與 `app/visa_base.py` 中未再使用的終端機著色輔助程式碼。
+3. **新增複用現有核心引擎的輕量 CLI 入口（`cli_run.py`）**：
    * 放在專案根目錄（與 `main.py` 同層），直接呼叫 `app.core.sequence_engine.execute()` 與 `app.gui.log_formatter.display()`，不載入 PySide6、不恢復舊版 CLI 架構。
    * 支援 `--script`（`script_settings.json` 或其資料夾，含任意外部磁碟路徑）、`--sn`、`--detail` 與 `--yes`（跳過互動安全確認提示）。
    * 以背景執行緒執行 `execute()`，捕捉 `SIGINT`（`Ctrl+C`）時僅觸發 `stop_event.set()` 等待逆序關電與回讀驗證完成；結束碼採 `0`（`PASS` / `N/A`）、`1`（`FAIL` / `ERROR`）、`2`（參數錯誤）、`130`（取消安全確認）。
-   * 補寫 `cli_run.py` 離線單元測試，並同步更新 `README.md` 與目錄結構說明。
+   * 補寫 `cli_run.py` 離線單元測試，並同步更新 `README.md`。
 
 
 ===== FILE: app/core/criteria_engine.py =====
@@ -255,6 +285,29 @@ from pathlib import Path
 ALLOWED = {'SN', 'datetime', 'result', 'run_id'}
 
 
+def format_criteria(spec, unit: str = '') -> str:
+    if not spec:
+        return ''
+    if not isinstance(spec, dict):
+        return str(spec)
+    kind = spec.get('type', '')
+    if kind == 'range':
+        text = f"{spec.get('minimum')} ~ {spec.get('maximum')}"
+    elif kind == 'maximum':
+        text = f"<= {spec.get('maximum')}"
+    elif kind == 'minimum':
+        text = f">= {spec.get('minimum')}"
+    elif kind == 'target_tolerance':
+        text = f"{spec.get('target')} +/- {spec.get('tolerance')}"
+    elif kind == 'equal':
+        text = f"= {spec.get('value')}"
+    elif kind == 'not_equal':
+        text = f"!= {spec.get('value')}"
+    else:
+        return str(spec)
+    return f'{text} {unit}'.strip()
+
+
 def write_customer(folder, template, context, measurements):
     fmt = template.get('filename', '{SN}_{datetime}_{result}_{run_id}.csv')
     tokens = set(re.findall(r'{([^{}]+)}', fmt))
@@ -269,10 +322,21 @@ def write_customer(folder, template, context, measurements):
     columns = template.get('columns', ['SN', 'Step', 'Item', 'Value', 'Unit', 'Criteria', 'Result'])
     rows = []
     definitions = template.get('rows') or [{'measurement_id': m['id']} for m in measurements]
+    used_indices: set[int] = set()
     for entry in definitions:
-        m = next((x for x in measurements if x['id'] == entry['measurement_id']), None)
-        if m is None:
+        match_idx = next(
+            (
+                i
+                for i, x in enumerate(measurements)
+                if i not in used_indices and x['id'] == entry['measurement_id']
+            ),
+            None,
+        )
+        if match_idx is None:
             continue
+        used_indices.add(match_idx)
+        m = measurements[match_idx]
+        criteria_text = format_criteria(m.get('criteria'), m.get('unit', ''))
         fields = entry.get('fields', {})
         defaults = {
             'SN': context.get('SN'),
@@ -280,7 +344,7 @@ def write_customer(folder, template, context, measurements):
             'Item': m['id'],
             'Value': m['value'],
             'Unit': m['unit'],
-            'Criteria': str(m.get('criteria', '')),
+            'Criteria': criteria_text,
             'Result': m['result'],
         }
         row = {}
@@ -298,7 +362,7 @@ def write_customer(folder, template, context, measurements):
             elif kind == 'measurement':
                 row[col] = m.get('value') if key == m['id'] else ''
             elif kind == 'criteria':
-                row[col] = str(m.get('criteria', ''))
+                row[col] = criteria_text
             elif kind == 'result':
                 row[col] = m['result']
             else:
@@ -402,7 +466,13 @@ class ManualBench:
         self.connect(role)
         inst = self.devices[role]
         if action in ('output_on', 'output_off'):
-            ch = params['channel']
+            ch = params.get('channel')
+            if ch is None:
+                ch_list = inst.profile.get('channels', [])
+                if len(ch_list) == 1:
+                    ch = ch_list[0]
+                else:
+                    raise ValueError(f'{role}.{action} requires channel')
             if action == 'output_on':
                 if 'get_output_state' not in inst.profile['actions']:
                     raise RuntimeError('Output state readback unsupported; cannot verify OFF before ON')
@@ -573,17 +643,28 @@ def resolve_profile_path(app_root: Path, profile_ref: str) -> Path:
         return direct
     return app_root / 'Instruments' / 'drivers' / ref.name
 
+def ensure_unique_step_ids(sequence: dict) -> dict:
+    seen: set[str] = set()
+    for section in ('steps', 'normal_shutdown'):
+        steps = sequence.get(section)
+        if not isinstance(steps, list):
+            continue
+        for step in steps:
+            if not isinstance(step, dict):
+                continue
+            sid = str(step.get('id') or '').strip()
+            while not sid or sid in seen:
+                sid = uuid.uuid4().hex[:8]
+            seen.add(sid)
+            step['id'] = sid
+    return sequence
 
 def validate(sequence, bench, profiles):
     if not isinstance(sequence, dict) or not isinstance(sequence.get('steps'), list):
         raise ValueError('Invalid sequence')
-    ids = set()
+    ensure_unique_step_ids(sequence)
     all_steps = sequence['steps'] + sequence.get('normal_shutdown', [])
     for s in all_steps:
-        sid = s.get('id')
-        if sid in ids and sid is not None:
-            raise ValueError('Duplicate step ID')
-        ids.add(sid)
         action = s.get('action')
         role = s.get('role')
         if action not in ('delay', 'check_limit', 'log', 'stop'):
@@ -712,7 +793,7 @@ def execute(
 
                 safety = SafetyManager(devices, emit)
 
-                def step_run(s):
+                def step_run(s, step_no=None):
                     nonlocal criterion_failed, criterion_error
                     if stop.is_set():
                         raise Stopped('User Stop')
@@ -733,9 +814,23 @@ def execute(
                             time.sleep(min(0.05, max(0, until - time.monotonic())))
                         value = None
                     elif action == 'output_on':
-                        value = safety.on(role, params['channel'])
+                        ch = params.get('channel')
+                        if ch is None:
+                            ch_list = profiles[role].get('channels', [])
+                            if len(ch_list) == 1:
+                                ch = ch_list[0]
+                            else:
+                                raise ValueError(f'{role}.{action} requires channel')
+                        value = safety.on(role, ch)
                     elif action == 'output_off':
-                        value = safety.off(role, params['channel'])
+                        ch = params.get('channel')
+                        if ch is None:
+                            ch_list = profiles[role].get('channels', [])
+                            if len(ch_list) == 1:
+                                ch = ch_list[0]
+                            else:
+                                raise ValueError(f'{role}.{action} requires channel')
+                        value = safety.off(role, ch)
                     elif action == 'stop':
                         raise Stopped('Script Stop')
                     elif action == 'log':
@@ -752,7 +847,7 @@ def execute(
                         value = devices[role].perform(action, **params)
                         if action.startswith('measure_'):
                             mid = s.get('save_as', sid)
-                            rule = criteria.get(mid)
+                            rule = s.get('criteria') or criteria.get(mid)
                             unit = profiles[role]['actions'][action].get('unit', '')
                             if rule and rule.get('unit') != unit:
                                 raise RuntimeError('Criteria unit mismatch: ' + mid)
@@ -760,7 +855,7 @@ def execute(
                             measurements.append(
                                 {
                                     'id': mid,
-                                    'step': sid,
+                                    'step': str(step_no) if step_no is not None else sid,
                                     'value': value,
                                     'unit': unit,
                                     'criteria': rule.get('criteria') if rule else None,
@@ -793,11 +888,11 @@ def execute(
                     )
 
                 try:
-                    for step in sequence['steps']:
-                        step_run(step)
+                    for idx, step in enumerate(sequence['steps'], start=1):
+                        step_run(step, idx)
                     if sequence.get('normal_shutdown'):
-                        for step in sequence['normal_shutdown']:
-                            step_run(step)
+                        for idx, step in enumerate(sequence['normal_shutdown'], start=1):
+                            step_run(step, idx)
                     else:
                         if safety.fallback():
                             status = 'ERROR'
@@ -1273,6 +1368,65 @@ def summary(entry):
     return f'{s} {unit}'.strip()
 
 
+===== FILE: app/gui/i18n.py =====
+"""Lightweight JSON-based UI translation helper."""
+import json
+from pathlib import Path
+from PySide6.QtCore import QSettings
+
+LOCALES_DIR = Path(__file__).resolve().parent / 'locales'
+AVAILABLE_LANGUAGES = {
+    'en': 'English',
+    'zh_TW': '繁體中文',
+    'vi': 'Tiếng Việt',
+    'id': 'Bahasa Indonesia',
+}
+
+_current_lang = 'en'
+_table: dict[str, str] = {}
+_fallback: dict[str, str] = {}
+
+
+def _load_locale(code: str) -> dict[str, str]:
+    path = LOCALES_DIR / f'{code}.json'
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_text(encoding='utf-8'))
+    return data if isinstance(data, dict) else {}
+
+
+def init_language() -> str:
+    global _fallback
+    _fallback = _load_locale('en')
+    saved = str(
+        QSettings('InstrumentAutomationStudio', 'GUI').value('ui_language', 'en')
+    )
+    return set_language(saved if saved in AVAILABLE_LANGUAGES else 'en')
+
+
+def set_language(code: str) -> str:
+    global _current_lang, _table
+    target = code if code in AVAILABLE_LANGUAGES else 'en'
+    _current_lang = target
+    _table = _load_locale(target)
+    QSettings('InstrumentAutomationStudio', 'GUI').setValue('ui_language', target)
+    return target
+
+
+def current_language() -> str:
+    return _current_lang
+
+
+def tr(key: str, default: str | None = None, **kwargs) -> str:
+    text = _table.get(key) or _fallback.get(key) or default or key
+    if kwargs:
+        try:
+            return text.format(**kwargs)
+        except KeyError:
+            return text
+    return text
+
+
 ===== FILE: app/gui/instrument_editor.py =====
 """Instrument identity editor with live VISA discovery and explicit device selection.
 No output/control SCPI is issued. Scan uses only *IDN?.
@@ -1648,13 +1802,100 @@ def display(record, detail=False):
     return f'[{time_text}] {text}'
 
 
+===== FILE: app/gui/log_template_dialog.py =====
+"""Dialog to edit log_template.columns stored in script_settings.json."""
+from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
+    QHBoxLayout,
+    QInputDialog,
+    QListWidget,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+)
+
+AVAILABLE_COLUMNS = ['SN', 'Step', 'Item', 'Value', 'Unit', 'Criteria', 'Result']
+
+
+class LogTemplateDialog(QDialog):
+    def __init__(self, columns: list[str], parent=None):
+        super().__init__(parent)
+        self.setWindowTitle('Edit Log Columns')
+        self.resize(380, 360)
+
+        layout = QVBoxLayout(self)
+        self.list_widget = QListWidget()
+        self.list_widget.addItems(columns)
+        layout.addWidget(self.list_widget)
+
+        bar = QHBoxLayout()
+        for label, fn in [
+            ('Add', self.add_column),
+            ('Remove', self.remove_column),
+            ('Up', lambda: self.move_column(-1)),
+            ('Down', lambda: self.move_column(1)),
+        ]:
+            btn = QPushButton(label)
+            btn.clicked.connect(fn)
+            bar.addWidget(btn)
+        layout.addLayout(bar)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def add_column(self):
+        name, ok = QInputDialog.getItem(
+            self,
+            'Add Log Column',
+            'Column name (or type custom):',
+            AVAILABLE_COLUMNS,
+            0,
+            True,
+        )
+        name = name.strip()
+        if not ok or not name:
+            return
+        if name in self.columns():
+            QMessageBox.warning(self, 'Duplicate Column', f'Column "{name}" already exists.')
+            return
+        self.list_widget.addItem(name)
+
+    def remove_column(self):
+        row = self.list_widget.currentRow()
+        if row >= 0:
+            self.list_widget.takeItem(row)
+
+    def move_column(self, delta: int):
+        row = self.list_widget.currentRow()
+        target = row + delta
+        if row < 0 or not 0 <= target < self.list_widget.count():
+            return
+        item = self.list_widget.takeItem(row)
+        self.list_widget.insertItem(target, item)
+        self.list_widget.setCurrentRow(target)
+
+    def columns(self) -> list[str]:
+        return [self.list_widget.item(i).text() for i in range(self.list_widget.count())]
+
+    def accept(self):
+        if not self.columns():
+            QMessageBox.warning(self, 'Columns Required', 'Keep at least one CSV column.')
+            return
+        super().accept()
+
+
 ===== FILE: app/gui/main_window.py =====
 import json
 import threading
 import uuid
 from datetime import datetime
 from pathlib import Path
-from PySide6.QtCore import Qt, QThread, QUrl, Signal
+from PySide6.QtCore import QEvent, QSettings, Qt, QThread, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
@@ -1690,6 +1931,14 @@ from app.gui.instrument_editor import AddInstrumentDialog, InstrumentEditor
 from app.gui.log_formatter import display
 from app.gui.manual_worker import ManualWorker
 from app.gui.sequence_editor import SequenceEditor
+from app.gui.i18n import (
+    AVAILABLE_LANGUAGES,
+    current_language,
+    init_language,
+    set_language,
+    tr,
+)
+from app.gui.log_template_dialog import LogTemplateDialog
 
 ROOT = Path(__file__).resolve().parents[2]
 INSTRUMENTS_DIR = ROOT / 'Instruments'
@@ -1749,32 +1998,37 @@ class Window(QMainWindow):
         super().__init__()
         self.setWindowTitle('Instrument Automation Studio')
         self.resize(1200, 750)
-        self.script_path = ROOT / 'Scripts' / 'Script_A' / 'script_settings.json'
-        self.script_settings = self._default_settings(self.script_path.parent.name)
+        last_saved = QSettings('InstrumentAutomationStudio', 'GUI').value('last_script_path', '')
+        candidate = Path(str(last_saved)) if last_saved else None
+        self.script_path: Path | None = (
+            candidate.resolve() if candidate and candidate.is_file() else None
+        )
+        initial_name = self.script_path.parent.name if self.script_path else 'Untitled'
+        self.script_settings = self._default_settings(initial_name)
+
+        self._script_mtime_ns: int | None = None
+
         self.bindings = {}
         self.worker = None
         self.manual = None
         self.manual_busy = False
         self.manual_dialog = None
         self.manual_closing = False
-
-        self.settings = InstrumentEditor(ROOT)
-        self.settings.profile_updated.connect(self.on_profile_updated)
-
+        
         outer = QWidget()
         self.setCentralWidget(outer)
         layout = QVBoxLayout(outer)
         bar = QHBoxLayout()
         layout.addLayout(bar)
         self.sn = QLineEdit()
-        self.sn.setPlaceholderText('Scan / enter SN')
-        bar.addWidget(QLabel('SN'))
+        self.sn.setPlaceholderText(tr('placeholder.sn', 'Scan / enter SN'))
+        bar.addWidget(QLabel(tr('label.sn', 'SN')))
         bar.addWidget(self.sn)
         for label, fn in [
-            ('Run', self.run_script),
-            ('Stop', self.stop_script),
-            ('Validate', self.validate_script),
-            ('Manual Control', self.show_manual_dialog),
+            (tr('btn.run', 'Run'), self.run_script),
+            (tr('btn.stop', 'Stop'), self.stop_script),
+            # ('Validate', self.validate_script),
+            # ('Manual Control', self.show_manual_dialog), # Pending
         ]:
             button = QPushButton(label)
             button.clicked.connect(fn)
@@ -1785,15 +2039,15 @@ class Window(QMainWindow):
 
         left = QWidget()
         lv = QVBoxLayout(left)
-        lv.addWidget(QLabel('Bench / Instruments'))
+        lv.addWidget(QLabel(tr('label.bench', 'Bench / Instruments')))
         self.bench = QListWidget()
         lv.addWidget(self.bench)
         row = QHBoxLayout()
         lv.addLayout(row)
         for label, fn in [
-            ('Add Instrument', self.add_instrument),
-            ('Remove', self.remove_instrument),
-            ('Scan', self.scan_instruments),
+            (tr('btn.add_instrument', 'Add Instrument'), self.add_instrument),
+            (tr('btn.remove', 'Remove'), self.remove_instrument),
+            (tr('btn.scan', 'Scan'), self.scan_instruments),
         ]:
             btn = QPushButton(label)
             btn.clicked.connect(fn)
@@ -1802,22 +2056,36 @@ class Window(QMainWindow):
 
         middle = QWidget()
         mv = QVBoxLayout(middle)
-        mv.addWidget(QLabel('Selected Instrument Settings'))
+        mv.addWidget(QLabel(tr('label.instrument_settings', 'Selected Instrument Settings')))
         self.settings = InstrumentEditor(ROOT)
+        self.settings.profile_updated.connect(self.on_profile_updated)
         mv.addWidget(self.settings)
-        btn = QPushButton('Save Instrument')
+        btn = QPushButton(tr('btn.save_instrument', 'Save Instrument'))
         btn.clicked.connect(self.save_bindings)
         mv.addWidget(btn)
         split.addWidget(middle)
 
         right = QWidget()
         rv = QVBoxLayout(right)
-        rv.addWidget(QLabel('Sequence Editor'))
+        rv.addWidget(QLabel(tr('label.sequence_editor', 'Sequence Editor')))
         self.sequence = SequenceEditor()
         rv.addWidget(self.sequence)
-        btn = QPushButton('Save Script')
-        btn.clicked.connect(self.save_script)
-        rv.addWidget(btn)
+
+        script_bar = QHBoxLayout()
+        self.reload_button = QPushButton(tr('btn.reload_script', 'Reload Script'))
+        self.reload_button.clicked.connect(self.reload_script)
+        script_bar.addWidget(self.reload_button)
+        log_cols_btn = QPushButton(tr('btn.log_columns', 'Log Columns'))
+        log_cols_btn.clicked.connect(self.edit_log_columns)
+        script_bar.addWidget(log_cols_btn)
+        save_btn = QPushButton(tr('btn.save_script', 'Save Script'))
+        save_btn.clicked.connect(self.save_script)
+        script_bar.addWidget(save_btn)
+        save_as_btn = QPushButton(tr('btn.save_as', 'Save As'))
+        save_as_btn.clicked.connect(self.save_script_as)
+        script_bar.addWidget(save_as_btn)
+        rv.addLayout(script_bar)
+
         split.addWidget(right)
         split.setSizes([220, 340, 640])
 
@@ -1827,7 +2095,7 @@ class Window(QMainWindow):
         self.bench_panel = left
         self.settings_panel = middle
         self.split_sizes = [220, 340, 640]
-        maximize = QPushButton('Maximize Sequence')
+        maximize = QPushButton(tr('btn.maximize_sequence', 'Maximize Sequence'))
         maximize.clicked.connect(self.toggle_sequence_maximize)
         rv.insertWidget(1, maximize)
         self.maximize_button = maximize
@@ -1835,43 +2103,113 @@ class Window(QMainWindow):
 
         logbar = QHBoxLayout()
         layout.addLayout(logbar)
-        logbar.addWidget(QLabel('Execution Log'))
+        logbar.addWidget(QLabel(tr('label.execution_log', 'Execution Log')))
         self.log_level = QComboBox()
         self.log_level.addItems(['Normal', 'Detail'])
         logbar.addWidget(self.log_level)
-        clear = QPushButton('Clear Display')
+        clear = QPushButton(tr('btn.clear_display', 'Clear Display'))
         logbar.addWidget(clear)
-        folderbtn = QPushButton('Open Log Folder')
-        folderbtn.clicked.connect(self.open_log_folder)
-        logbar.addWidget(folderbtn)
+        # Move to Title-Paths
+        # folderbtn = QPushButton('Open Log Folder')
+        # folderbtn.clicked.connect(self.open_log_folder)
+        # logbar.addWidget(folderbtn)
         self.log = QTextEdit()
         self.log.setReadOnly(True)
         layout.addWidget(self.log, 2)
         clear.clicked.connect(self.log.clear)
 
-        file_menu = self.menuBar().addMenu('File')
+        file_menu = self.menuBar().addMenu(tr('menu.file', 'File'))
         for title, fn in [
-            ('New Script', self.new_script),
-            ('Open Script', self.open_script),
-            ('Save Script', self.save_script),
-            ('Save Script As', self.save_script_as),
-            ('New Instrument Profile', self.new_instrument),
+            (tr('action.new_script', 'New Script'), self.new_script),
+            (tr('action.open_script', 'Open Script'), self.open_script),
+            (tr('action.save_script', 'Save Script'), self.save_script),
+            (tr('action.save_script_as', 'Save Script As'), self.save_script_as),
+            (tr('action.new_profile', 'New Instrument Profile'), self.new_instrument),
         ]:
             file_menu.addAction(title, fn)
 
-        paths_menu = self.menuBar().addMenu('Paths')
+        paths_menu = self.menuBar().addMenu(tr('menu.paths', 'Paths'))
         for title, fn in [
-            ('Open Script Folder', self.open_script_folder),
-            ('Open Script Settings', self.open_script_settings),
-            ('Open Instruments Folder', self.open_instruments_folder),
-            ('Open Instruments Settings', self.open_instruments_settings),
-            ('Open Driver Profiles', self.open_driver_profiles),
-            ('Open Log Folder', self.open_log_folder),
+            (tr('action.open_script_folder', 'Open Script Folder'), self.open_script_folder),
+            (tr('action.open_script_settings', 'Open Script Settings'), self.open_script_settings),
+            (tr('action.open_instruments_folder', 'Open Instruments Folder'), self.open_instruments_folder),
+            (tr('action.open_instruments_settings', 'Open Instruments Settings'), self.open_instruments_settings),
+            (tr('action.open_driver_profiles', 'Open Driver Profiles'), self.open_driver_profiles),
+            (tr('action.open_log_folder', 'Open Log Folder'), self.open_log_folder),
         ]:
             paths_menu.addAction(title, fn)
 
+        lang_menu = self.menuBar().addMenu(tr('menu.language', 'Language'))
+        for code, label in AVAILABLE_LANGUAGES.items():
+            act = lang_menu.addAction(
+                label,
+                lambda checked=False, c=code: self.switch_language(c),
+            )
+            act.setCheckable(True)
+            act.setChecked(code == current_language())
+
         self._ensure_default_files()
         self.load_script()
+
+    def _current_script_mtime_ns(self) -> int | None:
+        if self.script_path is None:
+            return None
+        try:
+            return self.script_path.stat().st_mtime_ns
+        except OSError:
+            return None
+
+    def _sync_script_mtime(self):
+        self._script_mtime_ns = self._current_script_mtime_ns()
+        if hasattr(self, 'reload_button'):
+            self.reload_button.setText(tr('btn.reload_script', 'Reload Script'))
+            self.reload_button.setEnabled(self.script_path is not None)
+            self.reload_button.setToolTip(
+                f'Reload {self.script_path}'
+                if self.script_path is not None
+                else 'No script loaded'
+            )
+
+    def _check_external_script_change(self):
+        current = self._current_script_mtime_ns()
+        if (
+            current is not None
+            and self._script_mtime_ns is not None
+            and current != self._script_mtime_ns
+        ):
+            self.reload_button.setText(tr('btn.reload_script_dirty', 'Reload Script *'))
+            self.reload_button.setToolTip(
+                f'External change detected in {self.script_path.name}. Click to reload.'
+            )
+
+    def edit_log_columns(self):
+        template = dict(self.script_settings.get('log_template') or DEFAULT_LOG_TEMPLATE)
+        current = list(template.get('columns') or DEFAULT_LOG_TEMPLATE['columns'])
+        dlg = LogTemplateDialog(current, self)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            template['columns'] = dlg.columns()
+            self.script_settings['log_template'] = template
+            self.log.append(
+                f'Updated log columns: {", ".join(template["columns"])} (click Save Script to write)'
+            )
+
+    def switch_language(self, code: str):
+        chosen = set_language(code)
+        lang_name = AVAILABLE_LANGUAGES.get(chosen, chosen)
+        QMessageBox.information(
+            self,
+            tr('msg.language_title', 'Language Changed'),
+            tr(
+                'msg.language_restart',
+                'Language saved ({lang}). Restart the application to apply all labels.',
+                lang=lang_name,
+            ),
+        )
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.Type.WindowActivate:
+            self._check_external_script_change()
+        super().changeEvent(event)
 
     def on_profile_updated(self, action_name: str):
         self.sequence.set_profiles(self.bindings, ROOT)
@@ -1886,21 +2224,14 @@ class Window(QMainWindow):
             'criteria': {},
             'log_template': dict(DEFAULT_LOG_TEMPLATE),
         }
+    def _remember_script_path(self, path: Path | None):
+        settings = QSettings('InstrumentAutomationStudio', 'GUI')
+        settings.setValue('last_script_path', str(path.resolve()) if path else '')
 
     def _ensure_default_files(self):
         DRIVERS_DIR.mkdir(parents=True, exist_ok=True)
         if not INSTRUMENTS_FILE.exists():
             INSTRUMENTS_FILE.write_text('{}', encoding='utf-8')
-        if not self.script_path.exists():
-            self.script_path.parent.mkdir(parents=True, exist_ok=True)
-            self.script_path.write_text(
-                json.dumps(
-                    self._default_settings(self.script_path.parent.name),
-                    indent=2,
-                    ensure_ascii=False,
-                ),
-                encoding='utf-8',
-            )
 
     def alert(self, err):
         QMessageBox.warning(self, 'Validation / Error', str(err))
@@ -1922,20 +2253,41 @@ class Window(QMainWindow):
             self.bench.clear()
             self.bench.addItems(self.bindings)
             self.settings.bind(self.bindings)
-            self.script_settings = load_script_settings(self.script_path)
             self.sequence.main.load_steps([])
             self.sequence.shutdown.load_steps([])
             self.sequence.set_profiles(self.bindings, ROOT)
-            self.sequence.load_data(self.script_settings['sequence'])
-            self.sequence.set_criteria(dict(self.script_settings.get('criteria', {})))
+            if self.script_path is not None and self.script_path.is_file():
+                self.script_settings = load_script_settings(self.script_path)
+                self.sequence.set_criteria(dict(self.script_settings.get('criteria', {})))
+                self.sequence.load_data(self.script_settings['sequence'])
+                self._remember_script_path(self.script_path)
+                self.setWindowTitle(f'Instrument Automation Studio | {self.script_path}')
+            else:
+                self.script_path = None
+                self.script_settings = self._default_settings('Untitled')
+                self.sequence.set_criteria({})
+                self.setWindowTitle(tr('app.title_empty', 'Instrument Automation Studio | (No Script Loaded)'))
             if self.manual_dialog is not None and self.manual_role is not None:
                 self.manual_role.clear()
                 self.manual_role.addItems(self.bindings)
-            self.setWindowTitle(f'Instrument Automation Studio | {self.script_path}')
+            self._sync_script_mtime()
             if self.bench.count():
                 self.bench.setCurrentRow(0)
         except Exception as exc:
             self.alert(exc)
+
+    def reload_script(self):
+        if self.script_path is None:
+            self.alert(tr('msg.open_or_save_first', 'Open or save a script first.'))
+            return
+        if self.worker and self.worker.isRunning():
+            self.alert('Stop the running sequence before reloading the script.')
+            return
+        if not self.script_path.exists():
+            self.alert(f'Script file not found: {self.script_path}')
+            return
+        self.load_script()
+        self.log.append(f'Reloaded script: {self.script_path}')
 
     def show_binding(self, role):
         if role:
@@ -1954,10 +2306,18 @@ class Window(QMainWindow):
         except Exception as exc:
             self.alert(exc)
             return False
-
+        
     def _build_script_payload(self, target_path: Path):
         seq_data = self.sequence.data(validate=True)
+        before_ids = [
+            s.get('id') for s in seq_data['steps'] + seq_data['normal_shutdown']
+        ]
         validate(seq_data, self.bindings, self._profiles())
+        after_ids = [
+            s.get('id') for s in seq_data['steps'] + seq_data['normal_shutdown']
+        ]
+        if after_ids != before_ids:
+            self.sequence.load_data(seq_data)
         meta = dict(self.script_settings.get('script', {}))
         meta.setdefault('name', target_path.parent.name)
         meta.setdefault('description', '')
@@ -1971,6 +2331,8 @@ class Window(QMainWindow):
         }
 
     def save_script(self):
+        if self.script_path is None:
+            return self.save_script_as()
         try:
             payload = self._build_script_payload(self.script_path)
             self.script_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1979,6 +2341,8 @@ class Window(QMainWindow):
                 encoding='utf-8',
             )
             self.script_settings = payload
+            self._remember_script_path(self.script_path)
+            self._sync_script_mtime()
             self.log.append(f'Saved script: {self.script_path}')
             return True
         except Exception as exc:
@@ -1987,7 +2351,7 @@ class Window(QMainWindow):
 
     def save_script_as(self):
         folder = QFileDialog.getExistingDirectory(
-            self, 'Select Folder for Script', str(self.script_path.parent)
+            self, 'Select Folder for Script', str(self.script_path.parent if self.script_path else ROOT / 'Scripts')
         )
         if not folder:
             return False
@@ -2001,6 +2365,9 @@ class Window(QMainWindow):
             )
             self.script_path = target
             self.script_settings = payload
+            self._remember_script_path(target)
+            self._sync_script_mtime()
+
             self.setWindowTitle(f'Instrument Automation Studio | {self.script_path}')
             self.log.append(f'Saved script as: {self.script_path}')
             return True
@@ -2009,6 +2376,9 @@ class Window(QMainWindow):
             return False
 
     def validate_script(self):
+        if self.script_path is None:
+            self.alert(tr('msg.open_or_save_first', 'Open or save a script first.'))
+            return False
         try:
             seq_data = self.sequence.data(validate=True)
             validate(seq_data, self.bindings, self._profiles())
@@ -2115,19 +2485,23 @@ class Window(QMainWindow):
             self.split_sizes = self.splitter.sizes()
             self.bench_panel.hide()
             self.settings_panel.hide()
-            self.maximize_button.setText('Restore Layout')
+            self.maximize_button.setText(tr('btn.restore_layout', 'Restore Layout'))
             self.sequence_maximized = True
         else:
             self.bench_panel.show()
             self.settings_panel.show()
             self.splitter.setSizes(self.split_sizes)
-            self.maximize_button.setText('Maximize Sequence')
+            self.maximize_button.setText(tr('btn.maximize_sequence', 'Maximize Sequence'))
             self.sequence_maximized = False
 
     def open_script_folder(self):
-        self._open_local(self.script_path.parent, is_dir=True)
+        target = self.script_path.parent if self.script_path is not None else ROOT / 'Scripts'
+        self._open_local(target, is_dir=True)
 
     def open_script_settings(self):
+        if self.script_path is None:
+            self.alert(tr('msg.open_or_save_first', 'Open or save a script first.'))
+            return
         self._open_local(self.script_path, is_dir=False)
 
     def open_instruments_folder(self):
@@ -2140,6 +2514,9 @@ class Window(QMainWindow):
         self._open_local(DRIVERS_DIR, is_dir=True)
 
     def open_log_folder(self):
+        if self.script_path is None:
+            self.alert(tr('msg.open_or_save_first', 'Open or save a script first.'))
+            return
         self._open_local(self.script_path.parent / 'log', is_dir=True)
 
     def show_run_event(self, record):
@@ -2205,10 +2582,11 @@ class Window(QMainWindow):
         self.load_script()
 
     def open_script(self):
+        start_dir = self.script_path.parent if self.script_path is not None else ROOT / 'Scripts'
         selected, _ = QFileDialog.getOpenFileName(
             self,
             'Open Script Settings',
-            str(ROOT / 'Scripts'),
+            str(start_dir),
             'Script Settings (script_settings.json);;JSON Files (*.json)',
         )
         if selected:
@@ -2332,7 +2710,11 @@ class Window(QMainWindow):
             self.manual.failed.connect(self.manual_failed)
             self.manual.finished.connect(self.manual_finished)
             self.manual.start()
-            folder = self.script_path.parent / 'log'
+            folder = (
+                self.script_path.parent / 'log'
+                if self.script_path is not None
+                else ROOT / 'Scripts' / '_manual_log'
+            )
             folder.mkdir(parents=True, exist_ok=True)
             path = folder / (
                 f'MANUAL_{datetime.now().strftime("%Y%m%d_%H%M%S")}_{uuid.uuid4().hex[:8]}_execution.jsonl'
@@ -2488,6 +2870,7 @@ class Window(QMainWindow):
 
 def main():
     app = QApplication([])
+    init_language()
     w = Window()
     w.show()
     app.exec()
@@ -2547,6 +2930,7 @@ from PySide6.QtWidgets import (
 from app.core.instrument_driver import load_profile
 from app.core.sequence_engine import resolve_profile_path
 from app.gui.criteria_editor import CriteriaDialog, summary
+from app.gui.i18n import tr
 
 SYSTEM_ACTIONS = {'delay': 'Delay', 'log': 'Log Message', 'stop': 'Stop', 'check_limit': 'Check Limit'}
 LABELS = {
@@ -2562,6 +2946,18 @@ LABELS = {
 }
 WIDTHS = [75, 170, 100, 180, 140, 65, 130, 190, 110]
 
+def normalize_step_ids(steps: list[dict], used: set[str] | None = None) -> list[dict]:
+    seen = used if used is not None else set()
+    normalized = []
+    for step in steps:
+        copy = dict(step)
+        sid = str(copy.get('id') or '').strip()
+        while not sid or sid in seen:
+            sid = uuid.uuid4().hex[:8]
+        seen.add(sid)
+        copy['id'] = sid
+        normalized.append(copy)
+    return normalized
 
 class StepTable(QWidget):
     changed = Signal()
@@ -2575,14 +2971,23 @@ class StepTable(QWidget):
         self.measurement_names = {}
         layout = QVBoxLayout(self)
         self.table = QTableWidget(0, 9)
-        self.table.setHorizontalHeaderLabels(
-            ['Enabled', 'Instrument', 'Channel', 'Action', 'Value / Text', 'Unit', 'Save As', 'Criteria', 'Step ID']
-        )
+        self.table.setHorizontalHeaderLabels([
+            tr('col.enabled', 'Enabled'),
+            tr('col.instrument', 'Instrument'),
+            tr('col.channel', 'Channel'),
+            tr('col.action', 'Action'),
+            tr('col.value', 'Value / Text'),
+            tr('col.unit', 'Unit'),
+            tr('col.save_as', 'Save As'),
+            tr('col.criteria', 'Criteria'),
+            tr('col.step_id', 'Step ID'),
+        ])
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setStretchLastSection(False)
         settings = QSettings('InstrumentAutomationStudio', 'GUI')
         widths = settings.value('widths/' + key, WIDTHS)
+        self.table.setColumnHidden(8, True)
         if not isinstance(widths, list) or len(widths) != 9:
             widths = WIDTHS
         for i, width in enumerate(widths):
@@ -2597,11 +3002,11 @@ class StepTable(QWidget):
         bar = QHBoxLayout()
         layout.addLayout(bar)
         for label, fn in [
-            ('Add Step', self.add_step),
-            ('Delete', self.delete_step),
-            ('Duplicate', self.duplicate),
-            ('Up', lambda: self.move(-1)),
-            ('Down', lambda: self.move(1)),
+            (tr('btn.add_step', 'Add Step'), self.add_step),
+            (tr('btn.delete', 'Delete'), self.delete_step),
+            (tr('btn.duplicate', 'Duplicate'), self.duplicate),
+            (tr('btn.up', 'Up'), lambda: self.move(-1)),
+            (tr('btn.down', 'Down'), lambda: self.move(1)),
         ]:
             button = QPushButton(label)
             button.clicked.connect(fn)
@@ -2611,15 +3016,15 @@ class StepTable(QWidget):
     def item_changed(self, item):
         if self.loading:
             return
-        if item.column() == 6:
-            row = item.row()
-            sid = self.table.item(row, 8).text()
-            old = self.measurement_names.get(sid, sid)
-            new = self.measurement_id(row)
-            if old != new and old in self.criteria and new not in self.criteria:
-                self.criteria[new] = self.criteria.pop(old)
-            self.measurement_names[sid] = new
-            self.update_criteria_label(row)
+        # if item.column() == 6:
+        #     row = item.row()
+        #     sid = self.table.item(row, 8).text()
+        #     old = self.measurement_names.get(sid, sid)
+        #     new = self.measurement_id(row)
+        #     if old != new and old in self.criteria and new not in self.criteria:
+        #         self.criteria[new] = self.criteria.pop(old)
+        #     self.measurement_names[sid] = new
+        #     self.update_criteria_label(row)
         self.changed.emit()
 
     def save_widths(self, *_):
@@ -2726,13 +3131,17 @@ class StepTable(QWidget):
         old_ch = (params or {}).get('channel', channel.currentData())
         channel.blockSignals(True)
         channel.clear()
-        if '{channel}' in template:
-            for c in self.profiles.get(role, {}).get('channels', []):
+        profile_channels = self.profiles.get(role, {}).get('channels', [])
+        needs_channel = '{channel}' in template or (
+            action in ('output_on', 'output_off') and bool(profile_channels)
+        )
+        if needs_channel:
+            for c in profile_channels:
                 channel.addItem(f'CH{c}', c)
             if old_ch is not None and channel.findData(old_ch) < 0:
                 channel.addItem(f'CH{old_ch} (unknown)', old_ch)
             channel.setCurrentIndex(max(0, channel.findData(old_ch)))
-        channel.setEnabled(channel.count() > 0)
+
         channel.blockSignals(False)
 
         item = self.table.item(row, 4)
@@ -2774,14 +3183,19 @@ class StepTable(QWidget):
         if not self.loading:
             self.changed.emit()
 
+    def step_id(self, row):
+        return self.table.item(row, 8).text()
+
     def measurement_id(self, row):
         return self.table.item(row, 6).text().strip() or self.table.item(row, 8).text()
 
     def update_criteria_label(self, row):
         button = self.table.cellWidget(row, 7)
         if button:
+            sid = self.step_id(row)
             mid = self.measurement_id(row)
-            button.setText(summary(self.criteria.get(mid)))
+            rule = self.criteria.get(sid) or self.criteria.get(mid)
+            button.setText(summary(rule))
 
     def edit_criteria(self, row):
         if row < 0:
@@ -2789,12 +3203,14 @@ class StepTable(QWidget):
         action = self.table.cellWidget(row, 3).currentData()
         if not action or not action.startswith('measure_'):
             return
+        sid = self.step_id(row)
         mid = self.measurement_id(row)
         unit = self.table.item(row, 5).text()
-        dlg = CriteriaDialog(mid, unit, self.criteria.get(mid), self)
+        current = self.criteria.get(sid) or self.criteria.get(mid)
+        dlg = CriteriaDialog(mid, unit, current, self)
         if dlg.exec() == QDialog.DialogCode.Accepted:
             try:
-                self.criteria[mid] = dlg.data()
+                self.criteria[sid] = dlg.data()
             except ValueError as exc:
                 QMessageBox.warning(self, 'Invalid Criteria', str(exc))
                 return
@@ -2814,8 +3230,12 @@ class StepTable(QWidget):
                 raise ValueError(f'Row {r + 1}: unsupported {role}.{action}')
             params = {}
             channel = self.table.cellWidget(r, 2).currentData()
-            if '{channel}' in template:
-                if validate and channel not in self.profiles.get(role, {}).get('channels', []):
+            profile_channels = self.profiles.get(role, {}).get('channels', [])
+            needs_channel = '{channel}' in template or (
+                action in ('output_on', 'output_off') and bool(profile_channels)
+            )
+            if needs_channel:
+                if validate and channel not in profile_channels:
                     raise ValueError(f'Row {r + 1}: invalid channel')
                 if channel is not None:
                     params['channel'] = channel
@@ -2863,14 +3283,20 @@ class StepTable(QWidget):
                 name = self.table.item(r, 6).text().strip()
                 if name:
                     step['save_as'] = name
+                sid = step['id']
+                rule = self.criteria.get(sid) or self.criteria.get(name)
+                if rule:
+                    step['criteria'] = rule
             steps.append(step)
         return steps
 
     def load_steps(self, steps):
         self.loading = True
         self.table.setRowCount(0)
-        for step in steps:
+        for step in normalize_step_ids(steps):
             self.add_step(step)
+            if step.get('criteria'):
+                self.criteria[step['id']] = step['criteria']
         self.loading = False
         self.measurement_names = {
             self.table.item(row, 8).text(): self.measurement_id(row)
@@ -2912,16 +3338,19 @@ class SequenceEditor(QWidget):
         layout.addWidget(self.tabs)
         self.main = StepTable('main')
         self.shutdown = StepTable('shutdown')
-        self.tabs.addTab(self.main, 'Main Sequence')
-        self.tabs.addTab(self.shutdown, 'Normal Shutdown')
+        self.tabs.addTab(self.main, tr('tab.main_sequence', 'Main Sequence'))
+        self.tabs.addTab(self.shutdown, tr('tab.normal_shutdown', 'Normal Shutdown'))
 
     def set_profiles(self, bindings, app_root):
         self.main.set_profiles(bindings, app_root)
         self.shutdown.set_profiles(bindings, app_root)
 
     def load_data(self, sequence_data):
-        self.main.load_steps(sequence_data.get('steps', []))
-        self.shutdown.load_steps(sequence_data.get('normal_shutdown', []))
+        used: set[str] = set()
+        main_steps = normalize_step_ids(sequence_data.get('steps', []), used)
+        shutdown_steps = normalize_step_ids(sequence_data.get('normal_shutdown', []), used)
+        self.main.load_steps(main_steps)
+        self.shutdown.load_steps(shutdown_steps)
 
     def data(self, validate=True):
         return {

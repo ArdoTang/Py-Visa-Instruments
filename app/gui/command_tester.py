@@ -321,6 +321,13 @@ class CommandTesterDialog(QDialog):
             entry['readback'] = readback
         raw = json.loads(self.profile_path.read_text(encoding='utf-8'))
         actions = raw.setdefault('actions', {})
+        if readback and readback not in actions:
+            QMessageBox.warning(
+                self,
+                'Unknown Readback Action',
+                f'Readback action "{readback}" does not exist in {self.profile_path.name}.',
+            )
+            return
         if name in actions:
             ans = QMessageBox.question(
                 self,

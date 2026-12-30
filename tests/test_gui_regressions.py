@@ -1,8 +1,10 @@
 """Run with: QT_QPA_PLATFORM=offscreen python -m unittest tests.test_gui_regressions"""
 import inspect
+import json
 import os
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 try:
@@ -44,3 +46,26 @@ class GuiRegressions(unittest.TestCase):
         code = inspect.getsource(Window.save_bindings)
         self.assertNotIn('validate_script', code)
         self.assertNotIn('self.sequence.data(', code)
+
+    def test_no_script_loaded_guards(self):
+        win = Window()
+        try:
+            win.script_path = None
+            with patch.object(win, 'alert') as mock_alert, patch.object(win, '_open_local') as mock_open:
+                self.assertFalse(win.validate_script())
+                win.reload_script()
+                win.open_script_settings()
+                win.open_log_folder()
+                self.assertEqual(mock_alert.call_count, 4)
+                win.open_script_folder()
+                mock_open.assert_called_once()
+                self.assertEqual(mock_open.call_args.args[0].name, 'Scripts')
+        finally:
+            win.close()
+
+    def test_locale_files_have_matching_keys(self):
+        locales_dir = Path(__file__).resolve().parents[1] / 'app' / 'gui' / 'locales'
+        en_keys = set(json.loads((locales_dir / 'en.json').read_text(encoding='utf-8')))
+        for code in ('zh_TW', 'vi', 'id'):
+            keys = set(json.loads((locales_dir / f'{code}.json').read_text(encoding='utf-8')))
+            self.assertEqual(keys, en_keys, f'Key mismatch in {code}.json')

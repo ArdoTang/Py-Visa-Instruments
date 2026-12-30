@@ -7,7 +7,7 @@
   "sequence": {
     "steps": [
       {
-        "id": "2a61e0e3",
+        "id": "c0e5bff3",
         "action": "set_voltage",
         "params": {
           "channel": 1,
@@ -17,7 +17,90 @@
         "role": "IT6412"
       },
       {
-        "id": "62cb7c4b",
+        "id": "2ce195fb",
+        "action": "set_voltage",
+        "params": {
+          "channel": 2,
+          "value": 1.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "5962cf77",
+        "action": "set_current",
+        "params": {
+          "channel": 1,
+          "value": 1.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "75a800ab",
+        "action": "set_current",
+        "params": {
+          "channel": 2,
+          "value": 1.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "fd6eb8d3",
+        "action": "output_on",
+        "params": {
+          "channel": 1
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "9aeb59b3",
+        "action": "output_on",
+        "params": {
+          "channel": 2
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "2d911d16",
+        "action": "delay",
+        "params": {
+          "seconds": 1.0
+        },
+        "enabled": true
+      },
+      {
+        "id": "e569c956",
+        "action": "measure_voltage",
+        "params": {},
+        "enabled": true,
+        "role": "M3500A",
+        "save_as": "M_V",
+        "criteria": {
+          "unit": "V",
+          "criteria": {
+            "type": "target_tolerance",
+            "target": 1.0,
+            "tolerance": 0.1
+          },
+          "fail_action": "stop_shutdown"
+        }
+      },
+      {
+        "id": "6f2b396c",
+        "action": "set_voltage",
+        "params": {
+          "channel": 1,
+          "value": 2.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "163c65c9",
         "action": "set_voltage",
         "params": {
           "channel": 2,
@@ -27,45 +110,7 @@
         "role": "IT6412"
       },
       {
-        "id": "d2c27da5",
-        "action": "set_current",
-        "params": {
-          "channel": 1,
-          "value": 1.0
-        },
-        "enabled": true,
-        "role": "IT6412"
-      },
-      {
-        "id": "c16d6383",
-        "action": "set_current",
-        "params": {
-          "channel": 2,
-          "value": 1.0
-        },
-        "enabled": true,
-        "role": "IT6412"
-      },
-      {
-        "id": "5a812484",
-        "action": "output_on",
-        "params": {
-          "channel": 1
-        },
-        "enabled": true,
-        "role": "IT6412"
-      },
-      {
-        "id": "e2e48ac1",
-        "action": "output_on",
-        "params": {
-          "channel": 2
-        },
-        "enabled": true,
-        "role": "IT6412"
-      },
-      {
-        "id": "bb4e35e6",
+        "id": "e030ede7",
         "action": "delay",
         "params": {
           "seconds": 1.0
@@ -73,30 +118,185 @@
         "enabled": true
       },
       {
-        "id": "69d07b68",
+        "id": "4dfd736d",
         "action": "measure_voltage",
         "params": {},
         "enabled": true,
         "role": "M3500A",
-        "save_as": "M_V"
+        "save_as": "M_V",
+        "criteria": {
+          "unit": "V",
+          "criteria": {
+            "type": "target_tolerance",
+            "target": 2.0,
+            "tolerance": 0.1
+          },
+          "fail_action": "stop_shutdown"
+        }
       },
       {
-        "id": "868ea1cf",
-        "action": "measure_current",
+        "id": "0cc40dae",
+        "action": "set_voltage",
+        "params": {
+          "channel": 1,
+          "value": 3.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "06c7db97",
+        "action": "set_voltage",
+        "params": {
+          "channel": 2,
+          "value": 3.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "11d63a99",
+        "action": "delay",
+        "params": {
+          "seconds": 1.0
+        },
+        "enabled": true
+      },
+      {
+        "id": "a8b8cbfa",
+        "action": "measure_voltage",
         "params": {},
         "enabled": true,
         "role": "M3500A",
-        "save_as": "M_I"
+        "save_as": "M_V",
+        "criteria": {
+          "unit": "V",
+          "criteria": {
+            "type": "target_tolerance",
+            "target": 3.0,
+            "tolerance": 0.1
+          },
+          "fail_action": "stop_shutdown"
+        }
+      },
+      {
+        "id": "80177507",
+        "action": "set_voltage",
+        "params": {
+          "channel": 1,
+          "value": 4.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "84441146",
+        "action": "set_voltage",
+        "params": {
+          "channel": 2,
+          "value": 4.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "a6572743",
+        "action": "delay",
+        "params": {
+          "seconds": 1.0
+        },
+        "enabled": true
+      },
+      {
+        "id": "67f6556d",
+        "action": "measure_voltage",
+        "params": {},
+        "enabled": true,
+        "role": "M3500A",
+        "save_as": "M_V",
+        "criteria": {
+          "unit": "V",
+          "criteria": {
+            "type": "target_tolerance",
+            "target": 4.0,
+            "tolerance": 0.1
+          },
+          "fail_action": "stop_shutdown"
+        }
+      },
+      {
+        "id": "cecc1f40",
+        "action": "set_voltage",
+        "params": {
+          "channel": 1,
+          "value": 5.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "3725e215",
+        "action": "set_voltage",
+        "params": {
+          "channel": 2,
+          "value": 5.0
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "96e507a6",
+        "action": "delay",
+        "params": {
+          "seconds": 1.0
+        },
+        "enabled": true
+      },
+      {
+        "id": "b2d41466",
+        "action": "measure_voltage",
+        "params": {},
+        "enabled": true,
+        "role": "M3500A",
+        "save_as": "M_V",
+        "criteria": {
+          "unit": "V",
+          "criteria": {
+            "type": "target_tolerance",
+            "target": 5.0,
+            "tolerance": 0.1
+          },
+          "fail_action": "stop_shutdown"
+        }
       }
     ],
-    "normal_shutdown": []
+    "normal_shutdown": [
+      {
+        "id": "1",
+        "action": "output_off",
+        "params": {
+          "channel": 1
+        },
+        "enabled": true,
+        "role": "IT6412"
+      },
+      {
+        "id": "2",
+        "action": "output_off",
+        "params": {
+          "channel": 2
+        },
+        "enabled": true,
+        "role": "IT6412"
+      }
+    ]
   },
   "criteria": {
     "M_V": {
       "unit": "V",
       "criteria": {
         "type": "target_tolerance",
-        "target": 0.0,
+        "target": 1.0,
         "tolerance": 0.1
       },
       "fail_action": "stop_shutdown"
@@ -106,6 +306,51 @@
       "criteria": {
         "type": "target_tolerance",
         "target": 0.0,
+        "tolerance": 0.1
+      },
+      "fail_action": "stop_shutdown"
+    },
+    "4dfd736d": {
+      "unit": "V",
+      "criteria": {
+        "type": "target_tolerance",
+        "target": 2.0,
+        "tolerance": 0.1
+      },
+      "fail_action": "stop_shutdown"
+    },
+    "a8b8cbfa": {
+      "unit": "V",
+      "criteria": {
+        "type": "target_tolerance",
+        "target": 3.0,
+        "tolerance": 0.1
+      },
+      "fail_action": "stop_shutdown"
+    },
+    "67f6556d": {
+      "unit": "V",
+      "criteria": {
+        "type": "target_tolerance",
+        "target": 4.0,
+        "tolerance": 0.1
+      },
+      "fail_action": "stop_shutdown"
+    },
+    "b2d41466": {
+      "unit": "V",
+      "criteria": {
+        "type": "target_tolerance",
+        "target": 5.0,
+        "tolerance": 0.1
+      },
+      "fail_action": "stop_shutdown"
+    },
+    "e569c956": {
+      "unit": "V",
+      "criteria": {
+        "type": "target_tolerance",
+        "target": 1.0,
         "tolerance": 0.1
       },
       "fail_action": "stop_shutdown"

@@ -1,8 +1,31 @@
-import csv
+﻿import csv
 import re
 from pathlib import Path
 
 ALLOWED = {'SN', 'datetime', 'result', 'run_id'}
+
+
+def format_criteria(spec, unit: str = '') -> str:
+    if not spec:
+        return ''
+    if not isinstance(spec, dict):
+        return str(spec)
+    kind = spec.get('type', '')
+    if kind == 'range':
+        text = f"{spec.get('minimum')} ~ {spec.get('maximum')}"
+    elif kind == 'maximum':
+        text = f"<= {spec.get('maximum')}"
+    elif kind == 'minimum':
+        text = f">= {spec.get('minimum')}"
+    elif kind == 'target_tolerance':
+        text = f"{spec.get('target')} +/- {spec.get('tolerance')}"
+    elif kind == 'equal':
+        text = f"= {spec.get('value')}"
+    elif kind == 'not_equal':
+        text = f"!= {spec.get('value')}"
+    else:
+        return str(spec)
+    return f'{text} {unit}'.strip()
 
 
 def write_customer(folder, template, context, measurements):
@@ -19,10 +42,21 @@ def write_customer(folder, template, context, measurements):
     columns = template.get('columns', ['SN', 'Step', 'Item', 'Value', 'Unit', 'Criteria', 'Result'])
     rows = []
     definitions = template.get('rows') or [{'measurement_id': m['id']} for m in measurements]
+    used_indices: set[int] = set()
     for entry in definitions:
-        m = next((x for x in measurements if x['id'] == entry['measurement_id']), None)
-        if m is None:
+        match_idx = next(
+            (
+                i
+                for i, x in enumerate(measurements)
+                if i not in used_indices and x['id'] == entry['measurement_id']
+            ),
+            None,
+        )
+        if match_idx is None:
             continue
+        used_indices.add(match_idx)
+        m = measurements[match_idx]
+        criteria_text = format_criteria(m.get('criteria'), m.get('unit', ''))
         fields = entry.get('fields', {})
         defaults = {
             'SN': context.get('SN'),
@@ -30,7 +64,7 @@ def write_customer(folder, template, context, measurements):
             'Item': m['id'],
             'Value': m['value'],
             'Unit': m['unit'],
-            'Criteria': str(m.get('criteria', '')),
+            'Criteria': criteria_text,
             'Result': m['result'],
         }
         row = {}
@@ -48,7 +82,7 @@ def write_customer(folder, template, context, measurements):
             elif kind == 'measurement':
                 row[col] = m.get('value') if key == m['id'] else ''
             elif kind == 'criteria':
-                row[col] = str(m.get('criteria', ''))
+                row[col] = criteria_text
             elif kind == 'result':
                 row[col] = m['result']
             else:

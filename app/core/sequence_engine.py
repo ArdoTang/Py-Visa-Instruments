@@ -27,17 +27,28 @@ def resolve_profile_path(app_root: Path, profile_ref: str) -> Path:
         return direct
     return app_root / 'Instruments' / 'drivers' / ref.name
 
+def ensure_unique_step_ids(sequence: dict) -> dict:
+    seen: set[str] = set()
+    for section in ('steps', 'normal_shutdown'):
+        steps = sequence.get(section)
+        if not isinstance(steps, list):
+            continue
+        for step in steps:
+            if not isinstance(step, dict):
+                continue
+            sid = str(step.get('id') or '').strip()
+            while not sid or sid in seen:
+                sid = uuid.uuid4().hex[:8]
+            seen.add(sid)
+            step['id'] = sid
+    return sequence
 
 def validate(sequence, bench, profiles):
     if not isinstance(sequence, dict) or not isinstance(sequence.get('steps'), list):
         raise ValueError('Invalid sequence')
-    ids = set()
+    ensure_unique_step_ids(sequence)
     all_steps = sequence['steps'] + sequence.get('normal_shutdown', [])
     for s in all_steps:
-        sid = s.get('id')
-        if sid in ids and sid is not None:
-            raise ValueError('Duplicate step ID')
-        ids.add(sid)
         action = s.get('action')
         role = s.get('role')
         if action not in ('delay', 'check_limit', 'log', 'stop'):
@@ -166,7 +177,7 @@ def execute(
 
                 safety = SafetyManager(devices, emit)
 
-                def step_run(s):
+                def step_run(s, step_no=None):
                     nonlocal criterion_failed, criterion_error
                     if stop.is_set():
                         raise Stopped('User Stop')
@@ -220,7 +231,7 @@ def execute(
                         value = devices[role].perform(action, **params)
                         if action.startswith('measure_'):
                             mid = s.get('save_as', sid)
-                            rule = criteria.get(mid)
+                            rule = s.get('criteria') or criteria.get(mid)
                             unit = profiles[role]['actions'][action].get('unit', '')
                             if rule and rule.get('unit') != unit:
                                 raise RuntimeError('Criteria unit mismatch: ' + mid)
@@ -228,7 +239,7 @@ def execute(
                             measurements.append(
                                 {
                                     'id': mid,
-                                    'step': sid,
+                                    'step': str(step_no) if step_no is not None else sid,
                                     'value': value,
                                     'unit': unit,
                                     'criteria': rule.get('criteria') if rule else None,
@@ -261,11 +272,11 @@ def execute(
                     )
 
                 try:
-                    for step in sequence['steps']:
-                        step_run(step)
+                    for idx, step in enumerate(sequence['steps'], start=1):
+                        step_run(step, idx)
                     if sequence.get('normal_shutdown'):
-                        for step in sequence['normal_shutdown']:
-                            step_run(step)
+                        for idx, step in enumerate(sequence['normal_shutdown'], start=1):
+                            step_run(step, idx)
                     else:
                         if safety.fallback():
                             status = 'ERROR'

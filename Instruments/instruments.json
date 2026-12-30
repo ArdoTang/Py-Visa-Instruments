@@ -8,5 +8,15 @@
     "profile": "Instruments/drivers/Picotest_M3500A.json",
     "serial": "TW00033651",
     "address": "USB0::0x164E::0x0DAD::TW00033651::INSTR"
+  },
+  "示波器": {
+    "profile": "Instruments/drivers/Keysight_DSOS054A.json",
+    "serial": "",
+    "address": ""
+  },
+  "IT6432": {
+    "profile": "Instruments/drivers/ITECH_IT6432.json",
+    "serial": "",
+    "address": ""
   }
 }

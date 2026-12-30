@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from app.core.instrument_driver import load_profile
 from app.core.sequence_engine import resolve_profile_path
 from app.gui.criteria_editor import CriteriaDialog, summary
+from app.gui.i18n import tr
 
 SYSTEM_ACTIONS = {'delay': 'Delay', 'log': 'Log Message', 'stop': 'Stop', 'check_limit': 'Check Limit'}
 LABELS = {
@@ -35,6 +36,18 @@ LABELS = {
 }
 WIDTHS = [75, 170, 100, 180, 140, 65, 130, 190, 110]
 
+def normalize_step_ids(steps: list[dict], used: set[str] | None = None) -> list[dict]:
+    seen = used if used is not None else set()
+    normalized = []
+    for step in steps:
+        copy = dict(step)
+        sid = str(copy.get('id') or '').strip()
+        while not sid or sid in seen:
+            sid = uuid.uuid4().hex[:8]
+        seen.add(sid)
+        copy['id'] = sid
+        normalized.append(copy)
+    return normalized
 
 class StepTable(QWidget):
     changed = Signal()
@@ -48,14 +61,23 @@ class StepTable(QWidget):
         self.measurement_names = {}
         layout = QVBoxLayout(self)
         self.table = QTableWidget(0, 9)
-        self.table.setHorizontalHeaderLabels(
-            ['Enabled', 'Instrument', 'Channel', 'Action', 'Value / Text', 'Unit', 'Save As', 'Criteria', 'Step ID']
-        )
+        self.table.setHorizontalHeaderLabels([
+            tr('col.enabled', 'Enabled'),
+            tr('col.instrument', 'Instrument'),
+            tr('col.channel', 'Channel'),
+            tr('col.action', 'Action'),
+            tr('col.value', 'Value / Text'),
+            tr('col.unit', 'Unit'),
+            tr('col.save_as', 'Save As'),
+            tr('col.criteria', 'Criteria'),
+            tr('col.step_id', 'Step ID'),
+        ])
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setStretchLastSection(False)
         settings = QSettings('InstrumentAutomationStudio', 'GUI')
         widths = settings.value('widths/' + key, WIDTHS)
+        self.table.setColumnHidden(8, True)
         if not isinstance(widths, list) or len(widths) != 9:
             widths = WIDTHS
         for i, width in enumerate(widths):
@@ -70,11 +92,11 @@ class StepTable(QWidget):
         bar = QHBoxLayout()
         layout.addLayout(bar)
         for label, fn in [
-            ('Add Step', self.add_step),
-            ('Delete', self.delete_step),
-            ('Duplicate', self.duplicate),
-            ('Up', lambda: self.move(-1)),
-            ('Down', lambda: self.move(1)),
+            (tr('btn.add_step', 'Add Step'), self.add_step),
+            (tr('btn.delete', 'Delete'), self.delete_step),
+            (tr('btn.duplicate', 'Duplicate'), self.duplicate),
+            (tr('btn.up', 'Up'), lambda: self.move(-1)),
+            (tr('btn.down', 'Down'), lambda: self.move(1)),
         ]:
             button = QPushButton(label)
             button.clicked.connect(fn)
@@ -84,15 +106,15 @@ class StepTable(QWidget):
     def item_changed(self, item):
         if self.loading:
             return
-        if item.column() == 6:
-            row = item.row()
-            sid = self.table.item(row, 8).text()
-            old = self.measurement_names.get(sid, sid)
-            new = self.measurement_id(row)
-            if old != new and old in self.criteria and new not in self.criteria:
-                self.criteria[new] = self.criteria.pop(old)
-            self.measurement_names[sid] = new
-            self.update_criteria_label(row)
+        # if item.column() == 6:
+        #     row = item.row()
+        #     sid = self.table.item(row, 8).text()
+        #     old = self.measurement_names.get(sid, sid)
+        #     new = self.measurement_id(row)
+        #     if old != new and old in self.criteria and new not in self.criteria:
+        #         self.criteria[new] = self.criteria.pop(old)
+        #     self.measurement_names[sid] = new
+        #     self.update_criteria_label(row)
         self.changed.emit()
 
     def save_widths(self, *_):
@@ -251,14 +273,19 @@ class StepTable(QWidget):
         if not self.loading:
             self.changed.emit()
 
+    def step_id(self, row):
+        return self.table.item(row, 8).text()
+
     def measurement_id(self, row):
         return self.table.item(row, 6).text().strip() or self.table.item(row, 8).text()
 
     def update_criteria_label(self, row):
         button = self.table.cellWidget(row, 7)
         if button:
+            sid = self.step_id(row)
             mid = self.measurement_id(row)
-            button.setText(summary(self.criteria.get(mid)))
+            rule = self.criteria.get(sid) or self.criteria.get(mid)
+            button.setText(summary(rule))
 
     def edit_criteria(self, row):
         if row < 0:
@@ -266,12 +293,14 @@ class StepTable(QWidget):
         action = self.table.cellWidget(row, 3).currentData()
         if not action or not action.startswith('measure_'):
             return
+        sid = self.step_id(row)
         mid = self.measurement_id(row)
         unit = self.table.item(row, 5).text()
-        dlg = CriteriaDialog(mid, unit, self.criteria.get(mid), self)
+        current = self.criteria.get(sid) or self.criteria.get(mid)
+        dlg = CriteriaDialog(mid, unit, current, self)
         if dlg.exec() == QDialog.DialogCode.Accepted:
             try:
-                self.criteria[mid] = dlg.data()
+                self.criteria[sid] = dlg.data()
             except ValueError as exc:
                 QMessageBox.warning(self, 'Invalid Criteria', str(exc))
                 return
@@ -344,14 +373,20 @@ class StepTable(QWidget):
                 name = self.table.item(r, 6).text().strip()
                 if name:
                     step['save_as'] = name
+                sid = step['id']
+                rule = self.criteria.get(sid) or self.criteria.get(name)
+                if rule:
+                    step['criteria'] = rule
             steps.append(step)
         return steps
 
     def load_steps(self, steps):
         self.loading = True
         self.table.setRowCount(0)
-        for step in steps:
+        for step in normalize_step_ids(steps):
             self.add_step(step)
+            if step.get('criteria'):
+                self.criteria[step['id']] = step['criteria']
         self.loading = False
         self.measurement_names = {
             self.table.item(row, 8).text(): self.measurement_id(row)
@@ -393,16 +428,19 @@ class SequenceEditor(QWidget):
         layout.addWidget(self.tabs)
         self.main = StepTable('main')
         self.shutdown = StepTable('shutdown')
-        self.tabs.addTab(self.main, 'Main Sequence')
-        self.tabs.addTab(self.shutdown, 'Normal Shutdown')
+        self.tabs.addTab(self.main, tr('tab.main_sequence', 'Main Sequence'))
+        self.tabs.addTab(self.shutdown, tr('tab.normal_shutdown', 'Normal Shutdown'))
 
     def set_profiles(self, bindings, app_root):
         self.main.set_profiles(bindings, app_root)
         self.shutdown.set_profiles(bindings, app_root)
 
     def load_data(self, sequence_data):
-        self.main.load_steps(sequence_data.get('steps', []))
-        self.shutdown.load_steps(sequence_data.get('normal_shutdown', []))
+        used: set[str] = set()
+        main_steps = normalize_step_ids(sequence_data.get('steps', []), used)
+        shutdown_steps = normalize_step_ids(sequence_data.get('normal_shutdown', []), used)
+        self.main.load_steps(main_steps)
+        self.shutdown.load_steps(shutdown_steps)
 
     def data(self, validate=True):
         return {

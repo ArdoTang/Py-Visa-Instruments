@@ -1,9 +1,11 @@
 import json
+import subprocess
+import sys
 import threading
 import uuid
 from datetime import datetime
 from pathlib import Path
-from PySide6.QtCore import Qt, QThread, QUrl, Signal
+from PySide6.QtCore import QEvent, QSettings, Qt, QThread, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
@@ -39,6 +41,14 @@ from app.gui.instrument_editor import AddInstrumentDialog, InstrumentEditor
 from app.gui.log_formatter import display
 from app.gui.manual_worker import ManualWorker
 from app.gui.sequence_editor import SequenceEditor
+from app.gui.i18n import (
+    AVAILABLE_LANGUAGES,
+    current_language,
+    init_language,
+    set_language,
+    tr,
+)
+from app.gui.log_template_dialog import LogTemplateDialog
 
 ROOT = Path(__file__).resolve().parents[2]
 INSTRUMENTS_DIR = ROOT / 'Instruments'
@@ -98,8 +108,16 @@ class Window(QMainWindow):
         super().__init__()
         self.setWindowTitle('Instrument Automation Studio')
         self.resize(1200, 750)
-        self.script_path = ROOT / 'Scripts' / 'Script_A' / 'script_settings.json'
-        self.script_settings = self._default_settings(self.script_path.parent.name)
+        last_saved = QSettings('InstrumentAutomationStudio', 'GUI').value('last_script_path', '')
+        candidate = Path(str(last_saved)) if last_saved else None
+        self.script_path: Path | None = (
+            candidate.resolve() if candidate and candidate.is_file() else None
+        )
+        initial_name = self.script_path.parent.name if self.script_path else 'Untitled'
+        self.script_settings = self._default_settings(initial_name)
+
+        self._script_mtime_ns: int | None = None
+
         self.bindings = {}
         self.worker = None
         self.manual = None
@@ -113,14 +131,14 @@ class Window(QMainWindow):
         bar = QHBoxLayout()
         layout.addLayout(bar)
         self.sn = QLineEdit()
-        self.sn.setPlaceholderText('Scan / enter SN')
-        bar.addWidget(QLabel('SN'))
+        self.sn.setPlaceholderText(tr('placeholder.sn', 'Scan / enter SN'))
+        bar.addWidget(QLabel(tr('label.sn', 'SN')))
         bar.addWidget(self.sn)
         for label, fn in [
-            ('Run', self.run_script),
-            ('Stop', self.stop_script),
-            ('Validate', self.validate_script),
-            ('Manual Control', self.show_manual_dialog),
+            (tr('btn.run', 'Run'), self.run_script),
+            (tr('btn.stop', 'Stop'), self.stop_script),
+            # ('Validate', self.validate_script),
+            # ('Manual Control', self.show_manual_dialog), # Pending
         ]:
             button = QPushButton(label)
             button.clicked.connect(fn)
@@ -131,15 +149,15 @@ class Window(QMainWindow):
 
         left = QWidget()
         lv = QVBoxLayout(left)
-        lv.addWidget(QLabel('Bench / Instruments'))
+        lv.addWidget(QLabel(tr('label.bench', 'Bench / Instruments')))
         self.bench = QListWidget()
         lv.addWidget(self.bench)
         row = QHBoxLayout()
         lv.addLayout(row)
         for label, fn in [
-            ('Add Instrument', self.add_instrument),
-            ('Remove', self.remove_instrument),
-            ('Scan', self.scan_instruments),
+            (tr('btn.add_instrument', 'Add Instrument'), self.add_instrument),
+            (tr('btn.remove', 'Remove'), self.remove_instrument),
+            (tr('btn.scan', 'Scan'), self.scan_instruments),
         ]:
             btn = QPushButton(label)
             btn.clicked.connect(fn)
@@ -148,23 +166,36 @@ class Window(QMainWindow):
 
         middle = QWidget()
         mv = QVBoxLayout(middle)
-        mv.addWidget(QLabel('Selected Instrument Settings'))
+        mv.addWidget(QLabel(tr('label.instrument_settings', 'Selected Instrument Settings')))
         self.settings = InstrumentEditor(ROOT)
         self.settings.profile_updated.connect(self.on_profile_updated)
         mv.addWidget(self.settings)
-        btn = QPushButton('Save Instrument')
+        btn = QPushButton(tr('btn.save_instrument', 'Save Instrument'))
         btn.clicked.connect(self.save_bindings)
         mv.addWidget(btn)
         split.addWidget(middle)
 
         right = QWidget()
         rv = QVBoxLayout(right)
-        rv.addWidget(QLabel('Sequence Editor'))
+        rv.addWidget(QLabel(tr('label.sequence_editor', 'Sequence Editor')))
         self.sequence = SequenceEditor()
         rv.addWidget(self.sequence)
-        btn = QPushButton('Save Script')
-        btn.clicked.connect(self.save_script)
-        rv.addWidget(btn)
+
+        script_bar = QHBoxLayout()
+        self.reload_button = QPushButton(tr('btn.reload_script', 'Reload Script'))
+        self.reload_button.clicked.connect(self.reload_script)
+        script_bar.addWidget(self.reload_button)
+        log_cols_btn = QPushButton(tr('btn.log_columns', 'Log Columns'))
+        log_cols_btn.clicked.connect(self.edit_log_columns)
+        script_bar.addWidget(log_cols_btn)
+        save_btn = QPushButton(tr('btn.save_script', 'Save Script'))
+        save_btn.clicked.connect(self.save_script)
+        script_bar.addWidget(save_btn)
+        save_as_btn = QPushButton(tr('btn.save_as', 'Save As'))
+        save_as_btn.clicked.connect(self.save_script_as)
+        script_bar.addWidget(save_as_btn)
+        rv.addLayout(script_bar)
+
         split.addWidget(right)
         split.setSizes([220, 340, 640])
 
@@ -174,7 +205,7 @@ class Window(QMainWindow):
         self.bench_panel = left
         self.settings_panel = middle
         self.split_sizes = [220, 340, 640]
-        maximize = QPushButton('Maximize Sequence')
+        maximize = QPushButton(tr('btn.maximize_sequence', 'Maximize Sequence'))
         maximize.clicked.connect(self.toggle_sequence_maximize)
         rv.insertWidget(1, maximize)
         self.maximize_button = maximize
@@ -182,43 +213,124 @@ class Window(QMainWindow):
 
         logbar = QHBoxLayout()
         layout.addLayout(logbar)
-        logbar.addWidget(QLabel('Execution Log'))
+        logbar.addWidget(QLabel(tr('label.execution_log', 'Execution Log')))
         self.log_level = QComboBox()
         self.log_level.addItems(['Normal', 'Detail'])
         logbar.addWidget(self.log_level)
-        clear = QPushButton('Clear Display')
+        clear = QPushButton(tr('btn.clear_display', 'Clear Display'))
         logbar.addWidget(clear)
-        folderbtn = QPushButton('Open Log Folder')
-        folderbtn.clicked.connect(self.open_log_folder)
-        logbar.addWidget(folderbtn)
+        # Move to Title-Paths
+        # folderbtn = QPushButton('Open Log Folder')
+        # folderbtn.clicked.connect(self.open_log_folder)
+        # logbar.addWidget(folderbtn)
         self.log = QTextEdit()
         self.log.setReadOnly(True)
         layout.addWidget(self.log, 2)
         clear.clicked.connect(self.log.clear)
 
-        file_menu = self.menuBar().addMenu('File')
+        file_menu = self.menuBar().addMenu(tr('menu.file', 'File'))
         for title, fn in [
-            ('New Script', self.new_script),
-            ('Open Script', self.open_script),
-            ('Save Script', self.save_script),
-            ('Save Script As', self.save_script_as),
-            ('New Instrument Profile', self.new_instrument),
+            (tr('action.new_script', 'New Script'), self.new_script),
+            (tr('action.open_script', 'Open Script'), self.open_script),
+            (tr('action.save_script', 'Save Script'), self.save_script),
+            (tr('action.save_script_as', 'Save Script As'), self.save_script_as),
+            (tr('action.new_profile', 'New Instrument Profile'), self.new_instrument),
         ]:
             file_menu.addAction(title, fn)
 
-        paths_menu = self.menuBar().addMenu('Paths')
+        paths_menu = self.menuBar().addMenu(tr('menu.paths', 'Paths'))
         for title, fn in [
-            ('Open Script Folder', self.open_script_folder),
-            ('Open Script Settings', self.open_script_settings),
-            ('Open Instruments Folder', self.open_instruments_folder),
-            ('Open Instruments Settings', self.open_instruments_settings),
-            ('Open Driver Profiles', self.open_driver_profiles),
-            ('Open Log Folder', self.open_log_folder),
+            (tr('action.open_script_folder', 'Open Script Folder'), self.open_script_folder),
+            (tr('action.open_script_settings', 'Open Script Settings'), self.open_script_settings),
+            (tr('action.open_instruments_folder', 'Open Instruments Folder'), self.open_instruments_folder),
+            (tr('action.open_instruments_settings', 'Open Instruments Settings'), self.open_instruments_settings),
+            (tr('action.open_driver_profiles', 'Open Driver Profiles'), self.open_driver_profiles),
+            (tr('action.open_log_folder', 'Open Log Folder'), self.open_log_folder),
         ]:
             paths_menu.addAction(title, fn)
 
+        lang_menu = self.menuBar().addMenu(tr('menu.language', 'Language'))
+        self._lang_actions = {}
+        for code, label in AVAILABLE_LANGUAGES.items():
+            act = lang_menu.addAction(
+                label,
+                lambda checked=False, c=code: self.switch_language(c),
+            )
+            act.setCheckable(True)
+            act.setChecked(code == current_language())
+            self._lang_actions[code] = act
+
         self._ensure_default_files()
         self.load_script()
+
+    def _current_script_mtime_ns(self) -> int | None:
+        if self.script_path is None:
+            return None
+        try:
+            return self.script_path.stat().st_mtime_ns
+        except OSError:
+            return None
+
+    def _sync_script_mtime(self):
+        self._script_mtime_ns = self._current_script_mtime_ns()
+        if hasattr(self, 'reload_button'):
+            self.reload_button.setText(tr('btn.reload_script', 'Reload Script'))
+            self.reload_button.setEnabled(self.script_path is not None)
+            self.reload_button.setToolTip(
+                f'Reload {self.script_path}'
+                if self.script_path is not None
+                else 'No script loaded'
+            )
+
+    def _check_external_script_change(self):
+        current = self._current_script_mtime_ns()
+        if (
+            current is not None
+            and self._script_mtime_ns is not None
+            and current != self._script_mtime_ns
+        ):
+            self.reload_button.setText(tr('btn.reload_script_dirty', 'Reload Script *'))
+            self.reload_button.setToolTip(
+                f'External change detected in {self.script_path.name}. Click to reload.'
+            )
+
+    def edit_log_columns(self):
+        template = dict(self.script_settings.get('log_template') or DEFAULT_LOG_TEMPLATE)
+        current = list(template.get('columns') or DEFAULT_LOG_TEMPLATE['columns'])
+        dlg = LogTemplateDialog(current, self)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            template['columns'] = dlg.columns()
+            self.script_settings['log_template'] = template
+            self.log.append(
+                f'Updated log columns: {", ".join(template["columns"])} (click Save Script to write)'
+            )
+
+    def _sync_language_checks(self):
+        cur = current_language()
+        for code, act in getattr(self, '_lang_actions', {}).items():
+            act.setChecked(code == cur)
+
+    def switch_language(self, code: str):
+        if code == current_language():
+            self._sync_language_checks()
+            return
+        if self.worker and self.worker.isRunning():
+            self._sync_language_checks()
+            self.alert('Stop the running sequence before changing language.')
+            return
+        if self.manual and self.manual.isRunning():
+            self._sync_language_checks()
+            self.alert('Disconnect Manual Control before changing language.')
+            return
+        set_language(code)
+        QSettings('InstrumentAutomationStudio', 'GUI').sync()
+        subprocess.Popen([sys.executable, str(ROOT / 'main.py')], cwd=str(ROOT))
+        self.close()
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.Type.WindowActivate:
+            self._check_external_script_change()
+        super().changeEvent(event)
 
     def on_profile_updated(self, action_name: str):
         self.sequence.set_profiles(self.bindings, ROOT)
@@ -233,21 +345,14 @@ class Window(QMainWindow):
             'criteria': {},
             'log_template': dict(DEFAULT_LOG_TEMPLATE),
         }
+    def _remember_script_path(self, path: Path | None):
+        settings = QSettings('InstrumentAutomationStudio', 'GUI')
+        settings.setValue('last_script_path', str(path.resolve()) if path else '')
 
     def _ensure_default_files(self):
         DRIVERS_DIR.mkdir(parents=True, exist_ok=True)
         if not INSTRUMENTS_FILE.exists():
             INSTRUMENTS_FILE.write_text('{}', encoding='utf-8')
-        if not self.script_path.exists():
-            self.script_path.parent.mkdir(parents=True, exist_ok=True)
-            self.script_path.write_text(
-                json.dumps(
-                    self._default_settings(self.script_path.parent.name),
-                    indent=2,
-                    ensure_ascii=False,
-                ),
-                encoding='utf-8',
-            )
 
     def alert(self, err):
         QMessageBox.warning(self, 'Validation / Error', str(err))
@@ -269,20 +374,41 @@ class Window(QMainWindow):
             self.bench.clear()
             self.bench.addItems(self.bindings)
             self.settings.bind(self.bindings)
-            self.script_settings = load_script_settings(self.script_path)
             self.sequence.main.load_steps([])
             self.sequence.shutdown.load_steps([])
             self.sequence.set_profiles(self.bindings, ROOT)
-            self.sequence.load_data(self.script_settings['sequence'])
-            self.sequence.set_criteria(dict(self.script_settings.get('criteria', {})))
+            if self.script_path is not None and self.script_path.is_file():
+                self.script_settings = load_script_settings(self.script_path)
+                self.sequence.set_criteria(dict(self.script_settings.get('criteria', {})))
+                self.sequence.load_data(self.script_settings['sequence'])
+                self._remember_script_path(self.script_path)
+                self.setWindowTitle(f'Instrument Automation Studio | {self.script_path}')
+            else:
+                self.script_path = None
+                self.script_settings = self._default_settings('Untitled')
+                self.sequence.set_criteria({})
+                self.setWindowTitle(tr('app.title_empty', 'Instrument Automation Studio | (No Script Loaded)'))
             if self.manual_dialog is not None and self.manual_role is not None:
                 self.manual_role.clear()
                 self.manual_role.addItems(self.bindings)
-            self.setWindowTitle(f'Instrument Automation Studio | {self.script_path}')
+            self._sync_script_mtime()
             if self.bench.count():
                 self.bench.setCurrentRow(0)
         except Exception as exc:
             self.alert(exc)
+
+    def reload_script(self):
+        if self.script_path is None:
+            self.alert(tr('msg.open_or_save_first', 'Open or save a script first.'))
+            return
+        if self.worker and self.worker.isRunning():
+            self.alert('Stop the running sequence before reloading the script.')
+            return
+        if not self.script_path.exists():
+            self.alert(f'Script file not found: {self.script_path}')
+            return
+        self.load_script()
+        self.log.append(f'Reloaded script: {self.script_path}')
 
     def show_binding(self, role):
         if role:
@@ -301,10 +427,18 @@ class Window(QMainWindow):
         except Exception as exc:
             self.alert(exc)
             return False
-
+        
     def _build_script_payload(self, target_path: Path):
         seq_data = self.sequence.data(validate=True)
+        before_ids = [
+            s.get('id') for s in seq_data['steps'] + seq_data['normal_shutdown']
+        ]
         validate(seq_data, self.bindings, self._profiles())
+        after_ids = [
+            s.get('id') for s in seq_data['steps'] + seq_data['normal_shutdown']
+        ]
+        if after_ids != before_ids:
+            self.sequence.load_data(seq_data)
         meta = dict(self.script_settings.get('script', {}))
         meta.setdefault('name', target_path.parent.name)
         meta.setdefault('description', '')
@@ -318,6 +452,8 @@ class Window(QMainWindow):
         }
 
     def save_script(self):
+        if self.script_path is None:
+            return self.save_script_as()
         try:
             payload = self._build_script_payload(self.script_path)
             self.script_path.parent.mkdir(parents=True, exist_ok=True)
@@ -326,6 +462,8 @@ class Window(QMainWindow):
                 encoding='utf-8',
             )
             self.script_settings = payload
+            self._remember_script_path(self.script_path)
+            self._sync_script_mtime()
             self.log.append(f'Saved script: {self.script_path}')
             return True
         except Exception as exc:
@@ -334,7 +472,7 @@ class Window(QMainWindow):
 
     def save_script_as(self):
         folder = QFileDialog.getExistingDirectory(
-            self, 'Select Folder for Script', str(self.script_path.parent)
+            self, 'Select Folder for Script', str(self.script_path.parent if self.script_path else ROOT / 'Scripts')
         )
         if not folder:
             return False
@@ -348,6 +486,9 @@ class Window(QMainWindow):
             )
             self.script_path = target
             self.script_settings = payload
+            self._remember_script_path(target)
+            self._sync_script_mtime()
+
             self.setWindowTitle(f'Instrument Automation Studio | {self.script_path}')
             self.log.append(f'Saved script as: {self.script_path}')
             return True
@@ -356,6 +497,9 @@ class Window(QMainWindow):
             return False
 
     def validate_script(self):
+        if self.script_path is None:
+            self.alert(tr('msg.open_or_save_first', 'Open or save a script first.'))
+            return False
         try:
             seq_data = self.sequence.data(validate=True)
             validate(seq_data, self.bindings, self._profiles())
@@ -462,19 +606,23 @@ class Window(QMainWindow):
             self.split_sizes = self.splitter.sizes()
             self.bench_panel.hide()
             self.settings_panel.hide()
-            self.maximize_button.setText('Restore Layout')
+            self.maximize_button.setText(tr('btn.restore_layout', 'Restore Layout'))
             self.sequence_maximized = True
         else:
             self.bench_panel.show()
             self.settings_panel.show()
             self.splitter.setSizes(self.split_sizes)
-            self.maximize_button.setText('Maximize Sequence')
+            self.maximize_button.setText(tr('btn.maximize_sequence', 'Maximize Sequence'))
             self.sequence_maximized = False
 
     def open_script_folder(self):
-        self._open_local(self.script_path.parent, is_dir=True)
+        target = self.script_path.parent if self.script_path is not None else ROOT / 'Scripts'
+        self._open_local(target, is_dir=True)
 
     def open_script_settings(self):
+        if self.script_path is None:
+            self.alert(tr('msg.open_or_save_first', 'Open or save a script first.'))
+            return
         self._open_local(self.script_path, is_dir=False)
 
     def open_instruments_folder(self):
@@ -487,6 +635,9 @@ class Window(QMainWindow):
         self._open_local(DRIVERS_DIR, is_dir=True)
 
     def open_log_folder(self):
+        if self.script_path is None:
+            self.alert(tr('msg.open_or_save_first', 'Open or save a script first.'))
+            return
         self._open_local(self.script_path.parent / 'log', is_dir=True)
 
     def show_run_event(self, record):
@@ -552,10 +703,11 @@ class Window(QMainWindow):
         self.load_script()
 
     def open_script(self):
+        start_dir = self.script_path.parent if self.script_path is not None else ROOT / 'Scripts'
         selected, _ = QFileDialog.getOpenFileName(
             self,
             'Open Script Settings',
-            str(ROOT / 'Scripts'),
+            str(start_dir),
             'Script Settings (script_settings.json);;JSON Files (*.json)',
         )
         if selected:
@@ -679,7 +831,11 @@ class Window(QMainWindow):
             self.manual.failed.connect(self.manual_failed)
             self.manual.finished.connect(self.manual_finished)
             self.manual.start()
-            folder = self.script_path.parent / 'log'
+            folder = (
+                self.script_path.parent / 'log'
+                if self.script_path is not None
+                else ROOT / 'Scripts' / '_manual_log'
+            )
             folder.mkdir(parents=True, exist_ok=True)
             path = folder / (
                 f'MANUAL_{datetime.now().strftime("%Y%m%d_%H%M%S")}_{uuid.uuid4().hex[:8]}_execution.jsonl'
@@ -749,7 +905,9 @@ class Window(QMainWindow):
                 limits = profile['actions'][name].get('value', {})
                 if not limits.get('minimum', float('-inf')) <= value <= limits.get('maximum', float('inf')):
                     raise ValueError(name + ' outside profile limits')
-                actions.append((name, {'channel': ch, 'value': value}))
+                cmd_tpl = profile['actions'][name].get('command', '')
+                params = {'channel': ch, 'value': value} if '{channel}' in cmd_tpl else {'value': value}
+                actions.append((name, params))
             if not actions:
                 raise ValueError('No supported setting actions')
             if (
@@ -835,6 +993,7 @@ class Window(QMainWindow):
 
 def main():
     app = QApplication([])
+    init_language()
     w = Window()
     w.show()
     app.exec()
