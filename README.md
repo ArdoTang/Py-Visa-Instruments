@@ -1,6 +1,6 @@
 # Instrument Automation Studio
 
-一套以 Python 3.12、PySide6 與 PyVISA 打造的儀器自動化控制與測試系統。透過 JSON 格式的 SCPI Profile 驅動儀器，提供視覺化序列編輯、量測上下限（Criteria）判定、單步手動控制，以及上電安全確認與例外逆序關電機制。
+一套以 Python 3.12、PySide6 與 PyVISA 打造的儀器自動化控制與測試系統。透過 JSON 格式的 SCPI Profile 驅動桌面儀器，提供視覺化測試序列編輯、量測上下限（Criteria）判定、多語系介面、SCPI Profile 建立與指令測試工具，以及上電安全確認與例外逆序關電機制。
 
 ---
 
@@ -10,28 +10,36 @@
 ```powershell
 python main.py
 ```
-用於管理共用設備清單、編輯測試序列（Main Sequence / Normal Shutdown）、設定量測上下限、執行手動控制與檢視執行紀錄。
+啟動後會自動記住並載入上一次開啟的 `script_settings.json`；若無紀錄或檔案已移動，則停在空白草稿狀態，可直接從 `File -> Open Script` 或 `File -> New Script` 開始。
 
-### 2. 執行單元與回歸測試
+### 2. 執行離線回歸測試
+不需要連接實體儀器，即可一次驗證 Criteria 判定、SCPI Profile 範圍防護、逆序關電順序、CSV 輸出格式、指令測試視窗、四語系字典一致性與 GUI 防呆邏輯：
 ```powershell
-python -m unittest tests.test_core_engine tests.test_criteria_regressions
-$env:QT_QPA_PLATFORM = "offscreen"
-python -m unittest tests.test_gui_regressions
+python -m unittest tests.test_core_engine tests.test_criteria_regressions tests.test_profiles tests.test_command_tester tests.test_gui_regressions -v
 ```
-測試涵蓋 Criteria 判定、SCPI Profile 範圍防護、逆序關電順序與 GUI 草稿操作，不需要連接實體儀器即可執行。
+
+### 3. 打包 Windows 執行檔（`.exe`）
+```powershell
+# 預設打包（--onedir --windowed，自動複製 Instruments/ 與 Scripts/ 並排除 log/ 與 PDF 手冊）
+.\build_exe.ps1
+
+# 若需一併將 Instruments/doc/ 原廠手冊 PDF 帶入發布資料夾
+.\build_exe.ps1 -IncludeDocs
+```
+成品位於 `dist/InstrumentAutomationStudio/InstrumentAutomationStudio.exe`。部署到其他測試電腦時，請將整個 `dist/InstrumentAutomationStudio/` 資料夾複製到具寫入權限的路徑（例如 `D:\Tools\`），不要放在 `C:\Program Files\`。
 
 ---
 
 ## 支援儀器 Profile
 
-| 廠牌與型號 | 類型 | Profile 檔案 |
-| :--- | :--- | :--- |
-| ITECH IT6412 | 雙通道直流電源供應器 | `Instruments/drivers/ITECH_IT6412.json` |
-| ITECH IT6432 | 雙通道雙極性電源／電池模擬器 | `Instruments/drivers/ITECH_IT6432.json` |
-| Keysight DSOS054A | 4 通道示波器 | `Instruments/drivers/Keysight_DSOS054A.json` |
-| Picotest M3500A | 6.5 位數數位電表 | `Instruments/drivers/Picotest_M3500A.json` |
+| 廠牌與型號 | 類型 | 通道設定 | Profile 檔案 |
+| :--- | :--- | :--- | :--- |
+| ITECH IT6412 | 雙通道直流電源供應器 | `[1, 2]` | `Instruments/drivers/ITECH_IT6412.json` |
+| ITECH IT6432 | 單通道雙極性電源／電池模擬器 | `[1]`（指令無通道後綴） | `Instruments/drivers/ITECH_IT6432.json` |
+| Keysight DSOS054A | 4 通道示波器 | `[1, 2, 3, 4]` | `Instruments/drivers/Keysight_DSOS054A.json` |
+| Picotest M3500A | 6.5 位數數位電表 | `[]` | `Instruments/drivers/Picotest_M3500A.json` |
 
-> **備註**：`app/instrument_discovery.py` 目前僅掃描結尾為 `::INSTR` 的 VISA 資源（送出唯讀 `*IDN?`），不包含 LAN SOCKET 網路探索。
+> **備註**：`app/core/visa/instrument_discovery.py` 目前掃描結尾為 `::INSTR` 的 VISA 資源（送出唯讀 `*IDN?`），不包含 LAN SOCKET 自動探索。
 
 ---
 
@@ -39,54 +47,78 @@ python -m unittest tests.test_gui_regressions
 
 ```text
 Instrument_Automation_Studio/
-├── app/                          # 程式本體套件
-│   ├── instrument_discovery.py   # VISA *IDN? 即時探索
-│   ├── visa_base.py              # 底層 PyVISA 連線封裝
-│   ├── core/                     # 序列引擎、Profile 驗證、安全管理、Criteria 與 Log 輸出
-│   └── gui/                      # PySide6 主視窗、序列編輯器、儀器綁定與手動控制
+├── app/
+│   ├── core/
+│   │   ├── visa/
+│   │   │   ├── instrument_discovery.py  # 唯讀 VISA *IDN? 即時探索
+│   │   │   └── visa_base.py             # PyVISA 連線、超時與例外封裝
+│   │   ├── criteria_engine.py           # 量測上下限判定引擎
+│   │   ├── instrument_driver.py         # SCPI Profile 驗證與指令執行器
+│   │   ├── log_manager.py               # 客戶端 CSV 輸出與 Criteria 格式化
+│   │   ├── manual_control.py            # 單執行緒手動控制 VISA 工作階段
+│   │   ├── paths.py                     # 根目錄定位（相容原始碼與 PyInstaller）
+│   │   ├── safety_manager.py            # 上電追蹤與例外逆序關電驗證
+│   │   └── sequence_engine.py           # 序列驗證、執行與 JSONL 紀錄引擎
+│   └── gui/
+│       ├── locales/
+│       │   ├── Languages_List.json      # 可用語言清單與顯示名稱
+│       │   ├── i18n.py                  # 輕量 JSON 多語系載入器
+│       │   └── languages/               # en / zh_TW / vi / id 翻譯字典
+│       ├── command_tester.py            # 單條 SCPI 實測與寫入 Profile 對話框
+│       ├── criteria_editor.py           # 單步 Criteria 設定對話框
+│       ├── instrument_editor.py         # 儀器角色綁定與 VISA 掃描選台面板
+│       ├── log_formatter.py             # 執行紀錄單行可讀格式轉換
+│       ├── log_template_dialog.py       # CSV 報表欄位增刪與排序對話框
+│       ├── main_window.py               # PySide6 主視窗（File / Paths / Language）
+│       ├── manual_worker.py             # 手動控制背景執行緒佇列
+│       ├── profile_dialog.py            # 新增 SCPI Profile JSON 對話框
+│       └── sequence_editor.py           # Main Sequence / Normal Shutdown 表格編輯器
 ├── Instruments/
-│   ├── instruments.json          # 全域共用設備清單（Logical Role、Profile、Serial、VISA Address）
-│   └── drivers/                  # 各型號 SCPI Profile（*.json）
+│   ├── doc/                             # 儀器原廠 SCPI 手冊 PDF
+│   ├── drivers/                         # 各型號 SCPI Profile（*.json）
+│   └── instruments.json                 # 全域共用設備清單（Logical Role -> profile/serial/address）
 ├── Scripts/
-│   ├── Script_A/
-│   │   ├── script_settings.json  # 單檔腳本設定（序列、關電、Criteria 與 Log 模板）
-│   │   └── log/                  # 該 Script 專屬 Log 目錄（不建 SN 子資料夾）
 │   └── TestScript/
-│       ├── script_settings.json
-│       └── log/
-├── tests/                        # 離線單元與 GUI 回歸測試
-├── main.py                   # GUI 啟動入口
+│       ├── script_settings.json         # 單檔腳本設定（schema_version: 2）
+│       └── log/                         # 該 Script 專屬 Log 目錄（不建 SN 子資料夾）
+├── tests/                               # 離線單元與 GUI 回歸測試
+├── build_exe.ps1                        # PyInstaller 一鍵打包腳本
+├── main.py                              # GUI 啟動入口
 ├── pyproject.toml
 ├── README.md
 └── AGENTS.md
 ```
 
+
 ---
 
 ## 日常操作流程
 
-### 1. 綁定共用儀器（`Instruments/instruments.json`）
-1. 在左側 **Bench / Instruments** 清單新增或選擇邏輯角色（Logical Role，例如 `PSU_CORE`），並指定對應的 SCPI Profile。
-2. 點擊 **Scan & Select Instrument**，背景執行緒會送出唯讀 `*IDN?` 掃描連線設備，並自動排除已被其他角色佔用的儀器。
-3. 確認選取實體設備後點擊 **Save Instrument**，將 Serial 與 VISA Address 寫入 `Instruments/instruments.json`（不會開啟電源輸出，也不會驗證未完成的序列草稿）。
+### 1. 綁定共用儀器與新增 Profile
+1. 在左側 **Bench / Instruments** 新增或點選邏輯角色（Logical Role，例如 `PSU_CORE`）。
+2. 展開中間 **Profile** 下拉選單時會自動重掃 `Instruments/drivers/*.json`；若要建立新型號，可點選右側 **`+`** 按鈕或頂部 `File -> New Instrument Profile` 開啟設定視窗。
+3. 點擊 **Scan & Select Instrument**（背景執行緒送出唯讀 `*IDN?`，自動排除已被其他角色佔用的設備），確認選取後點擊 **Save Instrument** 寫入 `Instruments/instruments.json`。
 
 ### 2. 編輯與管理腳本（`script_settings.json`）
 * 每份 Script 放在獨立資料夾內，使用單一 `script_settings.json`（`schema_version: 2`）整份一次讀寫，內含 `script`、`sequence`（`steps` 與 `normal_shutdown`）、`criteria` 與 `log_template`。
-* 腳本只引用 `Logical Role`，不複製儀器序號、VISA 位址或 Profile 內容，方便不同測試流程共用同一套桌面設備。
-* 支援的 Criteria 類型：`range`、`minimum`、`maximum`、`target_tolerance`、`equal`、`not_equal`；未設定 Criteria 時判定為 `N/A`。
-* 選單功能分工：
-  * **`File`**：`New Script`、`Open Script`（可開啟任意磁碟路徑的 `script_settings.json`）、`Save Script`、`Save Script As`、`New Instrument Profile`。
+* 腳本只引用 `Logical Role`，不複製儀器序號、VISA 位址或 Profile 內容，不同測試流程可共用同一套桌面設備。
+* 支援的 Criteria 類型：`range`、`minimum`、`maximum`、`target_tolerance`、`equal`、`not_equal`；未設定時判定為 `N/A`。每個量測步驟可各自保存 Criteria，因此多個電壓點可以共用相同的 `Save As` 名稱（例如都命名為 `M_V`）而不互相覆蓋。
+* 序列區底部按鈕：`Reload Script`（切回視窗時偵測外部檔案變更並提示 `*`）、`Log Columns`（調整 CSV 欄位與順序）、`Save Script`、`Save As`。
+* 頂部選單：
+  * **`File`**：`New Script`、`Open Script`（可選任意磁碟路徑的 `script_settings.json`）、`Save Script`、`Save Script As`、`New Instrument Profile`。
   * **`Paths`**：`Open Script Folder`、`Open Script Settings`、`Open Instruments Folder`、`Open Instruments Settings`、`Open Driver Profiles`、`Open Log Folder`。
+  * **`Language`**：支援 `English`、`繁體中文`、`Tiếng Việt`、`Bahasa Indonesia`；無執行中任務時切換會自動儲存設定並重新啟動視窗。
 
 ### 3. Log 輸出規則
-* Log 目錄自動跟隨目前開啟的 `script_settings.json`，儲存在同層的 `log/` 資料夾（例如開啟 `D:\Test\Script_A\script_settings.json` 時，自動寫入 `D:\Test\Script_A\log\`）。
-* 不依 `SN` 建立子資料夾；所有 `SN` 的 `.csv` 報表與 `_execution.jsonl` 執行紀錄並存在同一層 `log/`，透過 `SN`、時間戳與 8 碼 `run_id` 避免覆蓋。
+* Log 目錄自動跟隨目前開啟的 `script_settings.json`，寫入同層的 `log/` 資料夾（例如開啟 `D:\Test\Script_A\script_settings.json` 時，自動輸出至 `D:\Test\Script_A\log\`）。
+* 不依 `SN` 建立子資料夾；所有 `SN` 的客戶端 `.csv` 報表與 `_execution.jsonl` 執行紀錄並存於同層 `log/`，透過 `SN`、時間戳與 8 碼 `run_id` 避免覆蓋。
+* CSV 的 `Step` 欄記錄 1-based 步驟列號，`Criteria` 欄輸出可讀格式（例如 `1.0 +/- 0.1 V`、`0.9 ~ 1.1 V`、`>= 0.9 V`、`<= 1.1 V`）。
 
 ---
 
 ## 硬體操作安全說明
 
-* **掃描不等於安全關閉**：`Scan & Select Instrument` 僅查詢 `*IDN?`，不會確認輸出處於 `OFF` 狀態。
-* **上電前確認**：執行序列或手動點擊 `Output ON` 前都會跳出確認視窗；手動開啟輸出前會先回讀 `get_output_state`，確認為 `OFF` 才送出開啟指令。
-* **例外逆序關電**：所有開啟的電源通道會被追蹤記錄；無論正常結束、按下 `Stop` 或通訊中斷，系統都會依開啟的相反順序送出 `output_off` 並回讀驗證。
-* **Profile 範圍防護**：SCPI 指令範本禁止換行、分號與未知佔位符，寫入數值必須落在 Profile 定義的上下限內。新建的 Profile 預設標記為 `READ ONLY / UNVERIFIED`，上電實測前請先核對原廠手冊與接線極性。
+* **掃描不等於安全關閉**：`Scan & Select Instrument` 僅送出唯讀 `*IDN?`，不會確認輸出處於 `OFF` 狀態。
+* **上電前確認**：啟動序列或手動開啟輸出前皆會要求操作者確認接線、極性與限流設定；手動 `Output ON` 前會先回讀 `get_output_state`，確認為 `OFF` 才送出開啟指令。
+* **例外逆序關電**：所有開啟的電源通道皆會被追蹤記錄；無論正常結束、按下 `Stop` 或通訊中斷，系統都會依開啟的相反順序送出 `output_off` 並回讀驗證。
+* **Profile 範圍防護**：SCPI 指令範本禁止換行、分號與未知佔位符，寫入數值必須落在 Profile 定義的上下限內；新建的 Profile 預設標記為 `READ ONLY / UNVERIFIED`，實測前請先核對原廠手冊。

@@ -14,16 +14,26 @@ if (-not (python -m PyInstaller --version 2>$null)) {
     throw 'PyInstaller is not installed. Run: pip install pyinstaller'
 }
 
+$running = Get-Process -Name $AppName -ErrorAction SilentlyContinue
+if ($running) {
+    Write-Host "Stopping running $AppName process..."
+    $running | Stop-Process -Force
+    Start-Sleep -Milliseconds 500
+}
+
 $pyiArgs = @(
     '-m', 'PyInstaller',
     '--noconfirm',
     '--onedir',
     '--windowed',
     '--name', $AppName,
-    '--add-data', 'app/gui/locales;app/gui/locales',
+    '--add-data', 'app/gui/locales/Languages_List.json;app/gui/locales',
+    '--add-data', 'app/gui/locales/languages;app/gui/locales/languages',
     '--hidden-import', 'pyvisa',
     '--hidden-import', 'app.core.visa.instrument_discovery',
-    '--collect-submodules', 'pyvisa'
+    '--collect-submodules', 'pyvisa',
+    '--exclude-module', 'pyvisa.testsuite',
+    '--exclude-module', 'pytest'
 )
 
 if (-not $SkipClean) {
@@ -81,5 +91,13 @@ Copy-FilteredTree `
     -Destination (Join-Path $DistDir 'Scripts') `
     -ExcludeDirs @('log', '_manual_log', '__pycache__') `
     -ExcludeFiles @('*.csv', '*.jsonl')
+
+$distLocales = Join-Path $DistDir 'locales'
+Copy-FilteredTree `
+    -Source (Join-Path $Root 'app\gui\locales\languages') `
+    -Destination (Join-Path $distLocales 'languages')
+Copy-Item -Force `
+    (Join-Path $Root 'app\gui\locales\Languages_List.json') `
+    (Join-Path $distLocales 'Languages_List.json')
 
 Write-Host "Build complete: $DistDir\$AppName.exe"
