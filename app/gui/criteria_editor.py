@@ -1,3 +1,4 @@
+from app.core.log_manager import format_criteria
 """Per-measurement criteria editor. No instrument I/O."""
 from PySide6.QtWidgets import (QDialog,QFormLayout,QComboBox,QDoubleSpinBox,QCheckBox,
     QDialogButtonBox,QLabel)
@@ -49,13 +50,7 @@ class CriteriaDialog(QDialog):
         return {'unit':self.unit,'criteria':criteria,'fail_action':self.fail.currentData()}
 
 def summary(entry):
-    if not entry:return 'Set Criteria'
-    c=entry.get('criteria',{});t=c.get('type','');unit=entry.get('unit','')
-    if t=='range':s=f"{c.get('minimum')} ~ {c.get('maximum')}"
-    elif t=='maximum':s=f"<= {c.get('maximum')}"
-    elif t=='minimum':s=f">= {c.get('minimum')}"
-    elif t=='target_tolerance':s=f"{c.get('target')} +/- {c.get('tolerance')}"
-    elif t=='equal':s=f"= {c.get('value')}"
-    elif t=='not_equal':s=f"!= {c.get('value')}"
-    else:s='Set Criteria'
-    return f'{s} {unit}'.strip()
+    if not entry:
+        return 'Set Criteria'
+    text = format_criteria(entry.get('criteria'), entry.get('unit', ''))
+    return text or 'Set Criteria'

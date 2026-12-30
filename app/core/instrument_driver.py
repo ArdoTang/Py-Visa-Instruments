@@ -1,7 +1,7 @@
 """Validated profile-driven SCPI engine. No arbitrary Python evaluation."""
 import json, math, re
 from pathlib import Path
-from app.visa_base import VisaInstrument
+from app.core.visa.visa_base import VisaInstrument
 class UnsupportedAction(ValueError): pass
 class ProfileError(ValueError): pass
 TOKEN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")

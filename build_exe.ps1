@@ -22,7 +22,7 @@ $pyiArgs = @(
     '--name', $AppName,
     '--add-data', 'app/gui/locales;app/gui/locales',
     '--hidden-import', 'pyvisa',
-    '--hidden-import', 'app.instrument_discovery',
+    '--hidden-import', 'app.core.visa.instrument_discovery',
     '--collect-submodules', 'pyvisa'
 )
 

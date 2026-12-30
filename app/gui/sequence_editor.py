@@ -18,9 +18,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from app.core.instrument_driver import load_profile
-from app.core.sequence_engine import resolve_profile_path
+from app.core.sequence_engine import ensure_unique_step_ids, resolve_profile_path
 from app.gui.criteria_editor import CriteriaDialog, summary
-from app.gui.i18n import tr
+from app.gui.locales.i18n import tr
 
 SYSTEM_ACTIONS = {'delay': 'Delay', 'log': 'Log Message', 'stop': 'Stop', 'check_limit': 'Check Limit'}
 LABELS = {
@@ -35,19 +35,6 @@ LABELS = {
     'disable_coupling': 'Disable Coupling',
 }
 WIDTHS = [75, 170, 100, 180, 140, 65, 130, 190, 110]
-
-def normalize_step_ids(steps: list[dict], used: set[str] | None = None) -> list[dict]:
-    seen = used if used is not None else set()
-    normalized = []
-    for step in steps:
-        copy = dict(step)
-        sid = str(copy.get('id') or '').strip()
-        while not sid or sid in seen:
-            sid = uuid.uuid4().hex[:8]
-        seen.add(sid)
-        copy['id'] = sid
-        normalized.append(copy)
-    return normalized
 
 class StepTable(QWidget):
     changed = Signal()
@@ -106,15 +93,6 @@ class StepTable(QWidget):
     def item_changed(self, item):
         if self.loading:
             return
-        # if item.column() == 6:
-        #     row = item.row()
-        #     sid = self.table.item(row, 8).text()
-        #     old = self.measurement_names.get(sid, sid)
-        #     new = self.measurement_id(row)
-        #     if old != new and old in self.criteria and new not in self.criteria:
-        #         self.criteria[new] = self.criteria.pop(old)
-        #     self.measurement_names[sid] = new
-        #     self.update_criteria_label(row)
         self.changed.emit()
 
     def save_widths(self, *_):
@@ -383,7 +361,8 @@ class StepTable(QWidget):
     def load_steps(self, steps):
         self.loading = True
         self.table.setRowCount(0)
-        for step in normalize_step_ids(steps):
+        normalized = ensure_unique_step_ids({'steps': [dict(s) for s in steps]})['steps']
+        for step in normalized:
             self.add_step(step)
             if step.get('criteria'):
                 self.criteria[step['id']] = step['criteria']
@@ -436,11 +415,12 @@ class SequenceEditor(QWidget):
         self.shutdown.set_profiles(bindings, app_root)
 
     def load_data(self, sequence_data):
-        used: set[str] = set()
-        main_steps = normalize_step_ids(sequence_data.get('steps', []), used)
-        shutdown_steps = normalize_step_ids(sequence_data.get('normal_shutdown', []), used)
-        self.main.load_steps(main_steps)
-        self.shutdown.load_steps(shutdown_steps)
+        seq = ensure_unique_step_ids({
+            'steps': [dict(s) for s in sequence_data.get('steps', [])],
+            'normal_shutdown': [dict(s) for s in sequence_data.get('normal_shutdown', [])],
+        })
+        self.main.load_steps(seq['steps'])
+        self.shutdown.load_steps(seq['normal_shutdown'])
 
     def data(self, validate=True):
         return {

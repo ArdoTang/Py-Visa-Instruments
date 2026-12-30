@@ -64,7 +64,7 @@ class GuiRegressions(unittest.TestCase):
             win.close()
 
     def test_locale_files_have_matching_keys(self):
-        locales_dir = Path(__file__).resolve().parents[1] / 'app' / 'gui' / 'locales'
+        locales_dir = Path(__file__).resolve().parents[1] / 'app' / 'gui' / 'locales' / 'languages'
         en_keys = set(json.loads((locales_dir / 'en.json').read_text(encoding='utf-8')))
         for code in ('zh_TW', 'vi', 'id'):
             keys = set(json.loads((locales_dir / f'{code}.json').read_text(encoding='utf-8')))

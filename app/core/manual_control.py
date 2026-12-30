@@ -42,7 +42,7 @@ class ManualBench:
         if role in self.devices:
             return
         import pyvisa
-        from app.instrument_discovery import scan
+        from app.core.visa.instrument_discovery import scan
 
         bindings = load_bench(self.app_root)
         if role not in bindings:

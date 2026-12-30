@@ -20,6 +20,9 @@ from PySide6.QtWidgets import (
 from app.core.instrument_driver import load_profile
 from app.core.sequence_engine import resolve_profile_path
 from app.gui.command_tester import CommandTesterDialog
+from app.gui.locales.i18n import tr
+from app.gui.locales.i18n import tr
+from app.gui.profile_dialog import NewProfileDialog
 
 
 class DiscoveryWorker(QThread):
@@ -28,7 +31,7 @@ class DiscoveryWorker(QThread):
     def run(self):
         try:
             import pyvisa
-            from app.instrument_discovery import scan
+            from app.core.visa.instrument_discovery import scan
 
             rm = pyvisa.ResourceManager()
             try:
@@ -64,6 +67,16 @@ class DevicePicker(QDialog):
         return self.combo.currentData()
 
 
+class _ProfileComboBox(QComboBox):
+    def __init__(self, on_popup, parent=None):
+        super().__init__(parent)
+        self._on_popup = on_popup
+
+    def showPopup(self):
+        self._on_popup()
+        super().showPopup()
+
+
 class InstrumentEditor(QWidget):
     profile_updated = Signal(str)
     def __init__(self, root, parent=None):
@@ -76,37 +89,54 @@ class InstrumentEditor(QWidget):
         layout = QVBoxLayout(self)
         form = QFormLayout()
         layout.addLayout(form)
-        self.role_label = QLabel('Select an instrument')
-        form.addRow('Role', self.role_label)
-        self.profile = QComboBox()
-        form.addRow('Profile', self.profile)
+        self.role_label = QLabel(tr('label.select_instrument', 'Select an instrument'))
+        form.addRow(tr('label.role', 'Role'), self.role_label)
+        self.profile = _ProfileComboBox(self.refresh_profiles)
+        profile_row = QHBoxLayout()
+        profile_row.setContentsMargins(0, 0, 0, 0)
+        profile_row.addWidget(self.profile, 1)
+        self.add_profile_button = QPushButton('+')
+        self.add_profile_button.setFixedWidth(28)
+        self.add_profile_button.setToolTip(tr('tooltip.new_profile', 'New Instrument Profile'))
+        self.add_profile_button.clicked.connect(self.create_new_profile)
+        profile_row.addWidget(self.add_profile_button)
+        form.addRow(tr('label.profile', 'Profile'), profile_row)
         self.vendor = QLabel()
-        form.addRow('Vendor', self.vendor)
+        form.addRow(tr('label.vendor', 'Vendor'), self.vendor)
         self.model = QLabel()
-        form.addRow('Model', self.model)
+        form.addRow(tr('label.model', 'Model'), self.model)
         self.serial = QLineEdit()
-        form.addRow('Serial (optional)', self.serial)
+        form.addRow(tr('label.serial_optional', 'Serial (optional)'), self.serial)
         self.address = QLineEdit()
-        form.addRow('VISA Address (optional)', self.address)
-        self.firmware = QLabel('Not scanned')
-        form.addRow('Firmware', self.firmware)
-        self.status = QLabel('Not connected')
-        form.addRow('Connection', self.status)
+        form.addRow(tr('label.visa_address_optional', 'VISA Address (optional)'), self.address)
+        self.firmware = QLabel(tr('status.not_scanned', 'Not scanned'))
+        form.addRow(tr('label.firmware', 'Firmware'), self.firmware)
+        self.status = QLabel(tr('status.not_connected', 'Not connected'))
+        form.addRow(tr('label.connection', 'Connection'), self.status)
 
         row = QHBoxLayout()
         layout.addLayout(row)
-        self.scan_button = QPushButton('Scan & Select Instrument')
+        self.scan_button = QPushButton(tr('btn.scan_select_instrument', 'Scan && Select Instrument'))
         self.scan_button.clicked.connect(self.scan_and_select)
         row.addWidget(self.scan_button)
-        self.clear_button = QPushButton('Clear Binding')
-        self.command_button = QPushButton('Test && Save Command...')
+        self.clear_button = QPushButton(tr('btn.clear_binding', 'Clear Binding'))
+        self.command_button = QPushButton(tr('btn.test_save_command', 'Test && Save Command...'))
         self.command_button.clicked.connect(self.open_command_tester)
-        layout.addWidget(self.command_button)
+        # layout.addWidget(self.command_button)
         self.clear_button.clicked.connect(self.clear_binding)
         row.addWidget(self.clear_button)
         self.profile.currentIndexChanged.connect(self.show_profile)
         layout.addStretch()
         
+    def create_new_profile(self):
+        dlg = NewProfileDialog(self.root / 'Instruments' / 'drivers', self)
+        if dlg.exec() != QDialog.DialogCode.Accepted or dlg.created_path is None:
+            return
+        self.refresh_profiles()
+        idx = self.profile.findData(str(dlg.created_path.resolve()))
+        if idx >= 0:
+            self.profile.setCurrentIndex(idx)
+
     def open_command_tester(self):
         owner = self.window()
         if getattr(owner, 'worker', None) and owner.worker.isRunning():
@@ -131,8 +161,8 @@ class InstrumentEditor(QWidget):
     def available_profiles(self):
         return sorted((self.root / 'Instruments' / 'drivers').glob('*.json'))
 
-    def bind(self, bindings):
-        self.bindings = bindings
+    def refresh_profiles(self):
+        current = self.profile.currentData()
         self.profile.blockSignals(True)
         self.profile.clear()
         for path in self.available_profiles():
@@ -144,7 +174,15 @@ class InstrumentEditor(QWidget):
                 f'{profile.get("vendor", "")} {profile["model"]}',
                 str(path.resolve()),
             )
+        if current:
+            idx = self.profile.findData(current)
+            if idx >= 0:
+                self.profile.setCurrentIndex(idx)
         self.profile.blockSignals(False)
+
+    def bind(self, bindings):
+        self.bindings = bindings
+        self.refresh_profiles()
 
     def select(self, role):
         self.role = role
@@ -160,8 +198,8 @@ class InstrumentEditor(QWidget):
         self.profile.blockSignals(False)
         self.serial.setText(data.get('serial') or '')
         self.address.setText(data.get('address') or '')
-        self.firmware.setText('Not scanned')
-        self.status.setText('Not connected / Not verified')
+        self.firmware.setText(tr('status.not_scanned', 'Not scanned'))
+        self.status.setText(tr('status.not_connected_unverified', 'Not connected / Not verified'))
         self.show_profile()
 
     def show_profile(self, *_):
@@ -179,8 +217,8 @@ class InstrumentEditor(QWidget):
     def clear_binding(self):
         self.serial.clear()
         self.address.clear()
-        self.firmware.setText('Not scanned')
-        self.status.setText('Binding cleared (not saved)')
+        self.firmware.setText(tr('status.not_scanned', 'Not scanned'))
+        self.status.setText(tr('status.binding_cleared', 'Binding cleared (not saved)'))
 
     def scan_and_select(self):
         if not self.profile.currentData():
@@ -189,7 +227,7 @@ class InstrumentEditor(QWidget):
         if self.scan_worker is not None and self.scan_worker.isRunning():
             return
         self.scan_button.setEnabled(False)
-        self.status.setText('Scanning VISA resources...')
+        self.status.setText(tr('status.scanning_visa', 'Scanning VISA resources...'))
         self.scan_worker = DiscoveryWorker(self)
         self.scan_worker.result.connect(self.on_scan_result)
         self.scan_worker.finished.connect(lambda: self.scan_button.setEnabled(True))
@@ -197,7 +235,7 @@ class InstrumentEditor(QWidget):
 
     def on_scan_result(self, result):
         if isinstance(result, Exception):
-            self.status.setText('Scan failed')
+            self.status.setText(tr('status.scan_failed', 'Scan failed'))
             QMessageBox.warning(self, 'VISA Scan Error', str(result))
             return
         try:
@@ -233,7 +271,7 @@ class InstrumentEditor(QWidget):
             if not occupied:
                 candidates.append((address, info))
         if not candidates:
-            self.status.setText('No available matching instrument')
+            self.status.setText(tr('status.no_matching_instrument', 'No available matching instrument'))
             QMessageBox.information(
                 self,
                 'No Match',
@@ -242,13 +280,13 @@ class InstrumentEditor(QWidget):
             return
         picker = DevicePicker(candidates, self)
         if picker.exec() != QDialog.DialogCode.Accepted:
-            self.status.setText('Selection cancelled')
+            self.status.setText(tr('status.selection_cancelled', 'Selection cancelled'))
             return
         address, info = picker.selection()
         self.serial.setText(info.get('serial') or '')
         self.address.setText(address)
         self.firmware.setText(info.get('firmware') or 'Not reported')
-        self.status.setText('Discovered / Selected (not connected; click Save Instrument)')
+        self.status.setText(tr('status.discovered_selected', 'Discovered / Selected (not connected; click Save Instrument)'))
 
     def save(self):
         if self.role not in self.bindings:
@@ -265,7 +303,7 @@ class InstrumentEditor(QWidget):
             address=self.address.text().strip(),
         )
         self.bindings[self.role] = data
-        self.status.setText('Binding saved (connection not verified)')
+        self.status.setText(tr('status.binding_saved', 'Binding saved (connection not verified)'))
         return data
 
 
@@ -282,9 +320,9 @@ class AddInstrumentDialog(QDialog):
         form.addRow('Logical Role', self.role)
         form.addRow('Existing Profile', self.editor.profile)
         self.serial = QLineEdit()
-        form.addRow('Serial (optional)', self.serial)
+        form.addRow(tr('label.serial_optional', 'Serial (optional)'), self.serial)
         self.address = QLineEdit()
-        form.addRow('VISA Address (optional)', self.address)
+        form.addRow(tr('label.visa_address_optional', 'VISA Address (optional)'), self.address)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )

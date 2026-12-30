@@ -1,13 +1,6 @@
 import json
 import subprocess
 import sys
-from pathlib import Path
-
-def get_app_root() -> Path:
-    if getattr(sys, 'frozen', False):
-        return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parents[2]
-
 import threading
 import uuid
 from datetime import datetime
@@ -37,6 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from app.core.instrument_driver import load_profile
+from app.core.paths import APP_ROOT, get_app_root, resolve_profile_path
 from app.core.sequence_engine import (
     execute,
     load_bench,
@@ -48,7 +42,7 @@ from app.gui.instrument_editor import AddInstrumentDialog, InstrumentEditor
 from app.gui.log_formatter import display
 from app.gui.manual_worker import ManualWorker
 from app.gui.sequence_editor import SequenceEditor
-from app.gui.i18n import (
+from app.gui.locales.i18n import (
     AVAILABLE_LANGUAGES,
     current_language,
     init_language,
@@ -56,8 +50,9 @@ from app.gui.i18n import (
     tr,
 )
 from app.gui.log_template_dialog import LogTemplateDialog
+from app.gui.profile_dialog import NewProfileDialog
 
-ROOT = get_app_root()
+ROOT = APP_ROOT
 INSTRUMENTS_DIR = ROOT / 'Instruments'
 INSTRUMENTS_FILE = INSTRUMENTS_DIR / 'instruments.json'
 DRIVERS_DIR = INSTRUMENTS_DIR / 'drivers'
@@ -144,8 +139,6 @@ class Window(QMainWindow):
         for label, fn in [
             (tr('btn.run', 'Run'), self.run_script),
             (tr('btn.stop', 'Stop'), self.stop_script),
-            # ('Validate', self.validate_script),
-            # ('Manual Control', self.show_manual_dialog), # Pending
         ]:
             button = QPushButton(label)
             button.clicked.connect(fn)
@@ -226,10 +219,6 @@ class Window(QMainWindow):
         logbar.addWidget(self.log_level)
         clear = QPushButton(tr('btn.clear_display', 'Clear Display'))
         logbar.addWidget(clear)
-        # Move to Title-Paths
-        # folderbtn = QPushButton('Open Log Folder')
-        # folderbtn.clicked.connect(self.open_log_folder)
-        # logbar.addWidget(folderbtn)
         self.log = QTextEdit()
         self.log.setReadOnly(True)
         layout.addWidget(self.log, 2)
@@ -581,7 +570,7 @@ class Window(QMainWindow):
             def run(self):
                 try:
                     import pyvisa
-                    from app.instrument_discovery import scan
+                    from app.core.visa.instrument_discovery import scan
 
                     rm = pyvisa.ResourceManager()
                     try:
@@ -727,34 +716,14 @@ class Window(QMainWindow):
             self.load_script()
 
     def new_instrument(self):
-        name, ok = QInputDialog.getText(self, 'New Instrument', 'Vendor_Model (e.g. Acme_Model1):')
-        if not ok or not name:
+        dlg = NewProfileDialog(DRIVERS_DIR, self)
+        if dlg.exec() != QDialog.DialogCode.Accepted or dlg.created_path is None:
             return
-        if not all(c.isalnum() or c == '_' for c in name) or '_' not in name:
-            self.alert('Use Vendor_Model')
-            return
-        vendor, model = name.split('_', 1)
-        profile = {
-            'schema_version': 1,
-            'vendor': vendor,
-            'model': model,
-            'type': 'other',
-            'channels': [],
-            'connection': {
-                'timeout_ms': 5000,
-                'read_termination': None,
-                'write_termination': '\n',
-            },
-            'actions': {'identify': {'query': '*IDN?', 'response': 'str'}},
-            'verification_status': 'READ ONLY / UNVERIFIED',
-        }
-        path = DRIVERS_DIR / f'{name}.json'
-        if path.exists():
-            self.alert('Profile exists')
-            return
-        DRIVERS_DIR.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(profile, indent=2), encoding='utf-8')
-        self.log.append(f'Created read-only profile: {path}. Edit JSON before use.')
+        self.settings.refresh_profiles()
+        idx = self.settings.profile.findData(str(dlg.created_path.resolve()))
+        if idx >= 0:
+            self.settings.profile.setCurrentIndex(idx)
+        self.log.append(f'Created profile: {dlg.created_path}. Verify SCPI before output.')
 
     def show_manual_dialog(self):
         if self.manual_dialog is not None:

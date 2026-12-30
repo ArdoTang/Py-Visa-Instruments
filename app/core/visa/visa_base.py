@@ -1,37 +1,15 @@
 """Cross-platform, message-based PyVISA instrument wrapper."""
 from __future__ import annotations
 
-import os
-import sys
 from typing import Any
 import pyvisa
 from pyvisa.errors import VisaIOError
 
-if os.name == 'nt':
-    os.system('')
-
-RED = '\033[1;31m'
-GREEN = '\033[1;32m'
-YELLOW = '\033[1;33m'
-CYAN = '\033[1;36m'
-RESET = '\033[0m'
-
-
-def colorize(text: object, color: str) -> str:
-    """Wrap text in ANSI color codes when stdout is an interactive TTY."""
-    raw = str(text)
-    if not sys.stdout.isatty():
-        return raw
-    return f'{color}{raw}{RESET}'
-
-
 class InstrumentError(RuntimeError):
     """Instrument setup or communication failed."""
 
-
 class InstrumentTimeout(InstrumentError):
     """A VISA operation timed out."""
-
 
 class VisaInstrument:
     def __init__(
