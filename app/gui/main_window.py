@@ -106,10 +106,7 @@ class Window(QMainWindow):
         self.manual_busy = False
         self.manual_dialog = None
         self.manual_closing = False
-
-        self.settings = InstrumentEditor(ROOT)
-        self.settings.profile_updated.connect(self.on_profile_updated)
-
+        
         outer = QWidget()
         self.setCentralWidget(outer)
         layout = QVBoxLayout(outer)
@@ -153,6 +150,7 @@ class Window(QMainWindow):
         mv = QVBoxLayout(middle)
         mv.addWidget(QLabel('Selected Instrument Settings'))
         self.settings = InstrumentEditor(ROOT)
+        self.settings.profile_updated.connect(self.on_profile_updated)
         mv.addWidget(self.settings)
         btn = QPushButton('Save Instrument')
         btn.clicked.connect(self.save_bindings)

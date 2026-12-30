@@ -187,9 +187,23 @@ def execute(
                             time.sleep(min(0.05, max(0, until - time.monotonic())))
                         value = None
                     elif action == 'output_on':
-                        value = safety.on(role, params['channel'])
+                        ch = params.get('channel')
+                        if ch is None:
+                            ch_list = profiles[role].get('channels', [])
+                            if len(ch_list) == 1:
+                                ch = ch_list[0]
+                            else:
+                                raise ValueError(f'{role}.{action} requires channel')
+                        value = safety.on(role, ch)
                     elif action == 'output_off':
-                        value = safety.off(role, params['channel'])
+                        ch = params.get('channel')
+                        if ch is None:
+                            ch_list = profiles[role].get('channels', [])
+                            if len(ch_list) == 1:
+                                ch = ch_list[0]
+                            else:
+                                raise ValueError(f'{role}.{action} requires channel')
+                        value = safety.off(role, ch)
                     elif action == 'stop':
                         raise Stopped('Script Stop')
                     elif action == 'log':

@@ -11,6 +11,7 @@
 │   │   └── sequence_engine.py
 │   ├── gui/
 │   │   ├── __init__.py
+│   │   ├── command_tester.py
 │   │   ├── criteria_editor.py
 │   │   ├── instrument_editor.py
 │   │   ├── log_formatter.py
@@ -27,6 +28,10 @@
 │   ├── SOURCES.txt
 │   └── top_level.txt
 ├── Instruments/
+│   ├── doc/
+│   │   ├── IT6400 Series.pdf
+│   │   ├── Keysight-DSOS054A.pdf
+│   │   └── M3500A.pdf
 │   ├── drivers/
 │   │   ├── ITECH_IT6412.json
 │   │   ├── ITECH_IT6432.json
@@ -42,10 +47,11 @@
 │   ├── __init__.py
 │   ├── test_core_engine.py
 │   ├── test_criteria_regressions.py
-│   └── test_gui_regressions.py
+│   ├── test_gui_regressions.py
+│   └── test_profiles.py
 ├── .gitignore
 ├── AGENTS.md
-├── gui_main.py
+├── main.py
 ├── pyproject.toml
 ├── README.md
 └── Repo_Bundle.ps1
@@ -67,49 +73,52 @@ selected_instrument.json
 # AGENTS.md
 
 ## 專案概述
-本專案為 Python 3.12 儀器自動化控制與測試系統（Instrument Automation Studio）：
-1. **GUI 序列自動化介面（`gui_main.py`）**：以 PySide6 搭配 Profile 驅動引擎（`core/`、`gui/`）執行可編輯的測試序列、上下電安全管理、即時手動控制與結果紀錄。
+本專案為 Python 3.12 儀器自動化控制與測試系統（Instrument Automation Studio），已全面收斂為單一 **PySide6 GUI 序列自動化介面（`main.py`）**，舊版 CLI 入口（`main.py`、`common/bench.py`、`tests/test_script.py` 與 `*.py` Driver）已淘汰移除。
 
-## 最新目標目錄結構（取消 Project 概念）
+## 目前目錄結構
 ```text
 Instrument_Automation_Studio/
+├── app/
+│   ├── __init__.py
+│   ├── instrument_discovery.py   # 唯讀 VISA *IDN? 即時探索
+│   ├── visa_base.py              # 底層 PyVISA 連線、超時與例外封裝
+│   ├── core/
+│   │   ├── __init__.py
+│   │   ├── criteria_engine.py    # 量測上下限判定引擎
+│   │   ├── instrument_driver.py  # SCPI Profile 驗證與指令執行器
+│   │   ├── log_manager.py        # 客戶端 CSV 輸出（允許 SN/datetime/result/run_id）
+│   │   ├── manual_control.py     # 手動控制單執行緒 VISA 工作階段
+│   │   ├── safety_manager.py     # 上電追蹤與例外逆序關電驗證
+│   │   └── sequence_engine.py    # 序列驗證、執行與 Log 寫入引擎
+│   └── gui/
+│       ├── __init__.py
+│       ├── criteria_editor.py    # 單項 Criteria 設定對話框
+│       ├── instrument_editor.py  # 儀器角色綁定與 VISA 掃描選台
+│       ├── log_formatter.py      # GUI 執行紀錄格式化顯示
+│       ├── main_window.py        # PySide6 主視窗（File / Paths 選單）
+│       ├── manual_worker.py      # 手動控制背景執行緒佇列
+│       └── sequence_editor.py    # Main Sequence / Normal Shutdown 視覺化表格
 ├── Instruments/
-│   ├── instruments.json          # 全域共用設備清單（Logical Role、Profile、Serial、VISA Address）
+│   ├── instruments.json          # 全域共用設備清單（Logical Role -> profile/serial/address）
 │   └── drivers/
 │       ├── ITECH_IT6412.json     # 各型號 SCPI Profile（schema_version: 1）
 │       ├── ITECH_IT6432.json
 │       ├── Keysight_DSOS054A.json
-│       ├── Picotest_M3500A.json
-│       └── *.py                  # 舊版 Python Driver，逐步清除
+│       └── Picotest_M3500A.json
 ├── Scripts/
 │   ├── Script_A/
-│   │   ├── script_settings.json  # 單一腳本設定檔（整合原 project/sequence/criteria/log_template）
-│   │   └── log/                  # 該 Script 專屬 Log 資料夾（不建 SN 子資料夾）
-│   │       ├── SN001_20261229_100000_PASS_<run_id>.csv
-│   │       └── SN001_20261229_100000_<run_id>_execution.jsonl
-│   └── Script_B/
+│   │   ├── script_settings.json  # 單檔腳本設定（schema_version: 2）
+│   │   └── log/                  # 該 Script 專屬 Log（不建 SN 子資料夾）
+│   └── TestScript/
 │       ├── script_settings.json
 │       └── log/
-├── common/
-│   ├── bench.py
-│   └── visa_base.py
-├── core/
-│   ├── criteria_engine.py
-│   ├── instrument_driver.py
-│   ├── log_manager.py
-│   ├── manual_control.py
-│   ├── safety_manager.py
-│   └── sequence_engine.py
-├── gui/
-│   ├── criteria_editor.py
-│   ├── instrument_editor.py
-│   ├── log_formatter.py
-│   ├── main_window.py
-│   ├── manual_worker.py
-│   └── sequence_editor.py
 ├── tests/
-├── gui_main.py
-├── instrument_discovery.py
+│   ├── __init__.py
+│   ├── test_core_engine.py
+│   ├── test_criteria_regressions.py
+│   └── test_gui_regressions.py
+├── .gitignore
+├── AGENTS.md
 ├── main.py
 ├── pyproject.toml
 ├── README.md
@@ -118,37 +127,27 @@ Instrument_Automation_Studio/
 
 ## 架構與設定檔規範
 
-### 1. 完全取消 Project 概念
-* 移除所有 `project`、`project.json` 與 `projects/` 層級概念與欄位。
-* 以「一份獨立資料夾對應一份 Script」管理測試流程，每份 Script 固定使用檔名 `script_settings.json`；不同 Script 透過資料夾或任意磁碟路徑區分。
+### 1. 套件邊界與根目錄定位
+* 程式碼本體集中於 `app/`（`app.core.*`、`app.gui.*`、`app.visa_base`、`app.instrument_discovery`）；根目錄只保留 `main.py`、`Instruments/`、`Scripts/`、`tests/` 與專案設定文件。
+* `app/core/sequence_engine.py` 與 `app/gui/main_window.py` 位在根目錄下兩層，定位主程式根目錄一律使用 `Path(__file__).resolve().parents[2]`。
+* 完全取消 `Project`、`project.json` 與 `projects/` 概念；每份 Script 使用獨立資料夾內的 `script_settings.json`，並支援透過 `File -> Open Script` 開啟任意磁碟路徑。
 
 ### 2. 全域共用設備與驅動（`Instruments/`）
-* `Instruments/instruments.json` 為全域共用的 Bench Registry，記錄 `Logical Role`、`profile`、`serial` 與 `address`。
-* 載入 `Instruments/instruments.json` 與 `Instruments/drivers/` 時，一律以主程式根目錄（`Path(__file__).resolve().parent.parent`）定位，不可相對於目前開啟的 Script 資料夾解析，確保開啟任意外部路徑（例如 `D:\Test\Script_A\script_settings.json`）時仍能共用同一份設備清單。
-* SCPI Profile（`*.json`）統一存放於 `Instruments/drivers/`，由 `core/instrument_driver.py` 的 `load_profile()` 驗證（禁止分號、換行與未知佔位符，僅允許 `{channel}` 與 `{value}`）。
-* 舊版 `*.py` Driver 暫時保留於 `Instruments/drivers/`，後續逐步清除。
+* `Instruments/instruments.json` 最外層直接以 `Logical Role` 為 key，對應包含 `profile`、`serial` 與 `address` 的物件（不包外層 `instruments` 鍵）。
+* `profile` 統一儲存相對於主程式根目錄的路徑（例如 `Instruments/drivers/ITECH_IT6412.json`），載入時一律相對於 `APP_ROOT` 解析，確保開啟外部路徑的 Script 時仍共用同一份設備清單。
+* SCPI Profile（`*.json`）存放於 `Instruments/drivers/`，由 `app/core/instrument_driver.py` 的 `load_profile()` 驗證（禁止換行、分號與未知佔位符，僅允許 `{channel}` 與 `{value}`）。
 
 ### 3. 單檔腳本設定（`script_settings.json`）
-* 將原本的 `project.json`、`sequence.json`、`criteria.json` 與 `log_template.json` 整合為單一 `script_settings.json`，讀取與儲存皆整份 JSON 一次讀寫：
+* 整合原本的序列、關電、Criteria 與 Log 模板為單一 `script_settings.json`（`schema_version: 2`），讀寫皆整份 JSON 一次處理：
 ```json
 {
   "schema_version": 2,
   "script": {
-    "name": "RF_Power_Test",
+    "name": "Script_A",
     "description": ""
   },
   "sequence": {
-    "steps": [
-      {
-        "id": "step_001",
-        "role": "PSU_CORE",
-        "action": "set_voltage",
-        "params": {
-          "channel": 1,
-          "value": 4.2
-        }
-      }
-    ],
+    "steps": [],
     "normal_shutdown": []
   },
   "criteria": {},
@@ -158,65 +157,31 @@ Instrument_Automation_Studio/
   }
 }
 ```
-* `script_settings.json` 內只引用 `Logical Role`，嚴禁複製儀器的 `serial`、VISA `address` 或 Profile 內容。
+* `script_settings.json` 只引用 `Logical Role`，嚴禁複製儀器序號、VISA 位址或 Profile 內容。
 
 ### 4. Log 儲存規則（自動跟隨 Script）
-* 取消全域 `Log Path`（不使用 `QSettings` 記憶 Log 目錄）。
-* Log 輸出目錄自動跟隨目前開啟的 `script_settings.json` 所在資料夾底下的 `log/`（例如開啟 `D:\Test\Script_A\script_settings.json`，自動寫入 `D:\Test\Script_A\log\`）。
-* 不依 `SN` 建立子資料夾；所有 `SN` 的客戶端 `.csv` 與詳細 `execution.jsonl` 並存於同層 `log/`，每次執行使用獨立 `run_id`、`SN` 與時間戳避免覆蓋。
-* `core/log_manager.py` 檔名模板移除 `{project}`，允許的 token 為 `{'SN', 'datetime', 'result', 'run_id'}`。
+* 不設全域 `Log Path`，Log 目錄自動指向目前開啟的 `script_settings.json` 同層的 `log/`（例如 `D:\Test\Script_A\log\`）。
+* 不建立 `SN` 子資料夾；所有 `SN` 的 `.csv` 報表與 `_execution.jsonl` 執行紀錄並存於同層 `log/`，共用 8 碼 `run_id`（`uuid.uuid4().hex[:8]`）搭配 `SN` 與時間戳避免覆蓋。
+* `app/core/log_manager.py` 僅允許 `{'SN', 'datetime', 'result', 'run_id'}` 四個檔名 token。
 
-### 5. GUI 選單分工（`gui/main_window.py`）
-* **`File` 選單**：
-  * `New Script`：建立新 Script 資料夾與預設 `script_settings.json`
-  * `Open Script`：透過 `QFileDialog` 選擇任意路徑的 `script_settings.json`
-  * `Save Script`：整份覆寫目前 `script_settings.json`
-  * `Save Script As`：選擇新資料夾並存為 `script_settings.json`（不修改原檔）
-  * `New Instrument Profile`：於 `Instruments/drivers/` 建立唯讀預設 Profile JSON
-* **`Paths` 選單**：
-  * `Open Script Folder`
-  * `Open Script Settings`
-  * `Open Instruments Folder`
-  * `Open Instruments Settings`
-  * `Open Driver Profiles`
-  * `Open Log Folder`（自動指向目前 Script 的 `log/`）
+### 5. GUI 選單分工（`app/gui/main_window.py`）
+* **`File`**：`New Script`、`Open Script`、`Save Script`、`Save Script As`、`New Instrument Profile`
+* **`Paths`**：`Open Script Folder`、`Open Script Settings`、`Open Instruments Folder`、`Open Instruments Settings`、`Open Driver Profiles`、`Open Log Folder`
 
-### 6. 硬體安全與分層邊界
-* 底層 VISA 連線、超時與例外封裝統一維護於 `common/visa_base.py`；預設 `read_termination=None`、`write_termination='\n'`。
-* 儀器即時探索（僅送 `*IDN?`）統一維護於 `instrument_discovery.py`；GUI 掃描與序列執行必須在背景 `QThread` 中進行，不可阻塞主執行緒。
-* 執行序列前必須驗證：`role` 存在於 `Instruments/instruments.json`、對應 Profile 存在且支援該 `action`、`channel` 與數值在 Profile 允許範圍內、必要儀器唯一配對成功，且目標 `log/` 可寫入。
-* 所有電源輸出操作必須經由 `core/safety_manager.py`（或 CLI 端 `common/bench.py` 的 `open_bench()`），在正常結束、停止或例外中斷時依逆序關閉輸出並驗證回讀狀態。
-
-## 目前修改進度（2026-12-29）
-* **已產出新版設定範本**：
-  * `Instruments/instruments.json`（全域設備清單範本）
-  * `Scripts/Script_A/script_settings.json`（`schema_version: 2` 單檔設定範本）
-* **已產出新版核心模組（`core/`）**：
-  * `core/log_manager.py`：`ALLOWED` 改為 `{'SN', 'datetime', 'result', 'run_id'}`，預設檔名移除 `{project}`。
-  * `core/sequence_engine.py`：新增 `resolve_profile_path()` 與 `load_script_settings()`；改以 `APP_ROOT` 讀取 `Instruments/instruments.json`；使用 8 碼 `run_id`（`uuid.uuid4().hex[:8]`），將 `.csv` 與 `_execution.jsonl` 輸出至 `<script_dir>/log/`。
-  * `core/manual_control.py`：`ManualBench` 改從 `app_root / 'Instruments' / 'instruments.json'` 讀取設備與 Profile。
-* **已產出新版 GUI 模組（`gui/`，套用前需修復貼上格式問題）**：
-  * `gui/log_formatter.py`：`start` 事件改顯示 `Script` 名稱。
-  * `gui/instrument_editor.py`：改掃描 `Instruments/drivers/*.json` 並儲存相對於專案根目錄的 Profile 路徑（前次輸出後半段 `AddInstrumentDialog` 縮排跑掉，套用前需修正）。
-  * `gui/sequence_editor.py`：移除 `project_id`，改以 `app_root` 解析 Profile（前次輸出含空列表 `[]` 漏字、`WIDTHS` 缺值與後半段縮排跑掉，套用前需修正）。
-  * `gui/main_window.py`：改為整份讀寫 `script_settings.json`、拆分 `File` 與 `Paths` 選單、`Open Log Folder` 與手動控制 Log 自動指向 `<script_dir>/log/`，並加入 `log/` 可寫入檢查（前次輸出含空列表 `[]` 漏字、`split.setSizes(...)` 缺值與部分縮排／字元異常，套用前需修正）。
+### 6. 硬體安全與驗證規範
+* 底層 VISA 連線、超時與例外封裝統一維護於 `app/visa_base.py`；預設 `read_termination=None`、`write_termination='\n'`。
+* 即時儀器探索（唯讀 `*IDN?`）統一維護於 `app/instrument_discovery.py`；GUI 掃描、序列執行與手動控制一律在背景 `QThread` 中執行。
+* 所有電源輸出操作必須經由 `app/core/safety_manager.py`，在正常結束、停止或例外中斷時依開啟的相反順序關閉輸出並回讀驗證。
+* 回歸測試指令：
+  * `python -m unittest tests.test_core_engine tests.test_criteria_regressions`
+  * `QT_QPA_PLATFORM=offscreen python -m unittest tests.test_gui_regressions`
 
 ## 後續待辦清單
-1. **搬移專案目錄與靜態檔案**：
-   * 建立 `Instruments/drivers/`，將 `drivers/profiles/*.json` 與 `drivers/*.py` 移入。
-   * 將既有 `projects/` 下的測試設定轉換為 `Scripts/<Name>/script_settings.json` 與全域 `Instruments/instruments.json`（視需求決定是否保留一次性 Migration 工具，轉換時不刪除原檔）。
-2. **修正並落地新版程式碼**：
-   * 覆蓋 `core/log_manager.py`、`core/sequence_engine.py`、`core/manual_control.py`。
-   * 修復 `gui/instrument_editor.py`、`gui/sequence_editor.py`、`gui/main_window.py` 的縮排與缺漏語法後寫入專案。
-   * 同步更新 `common/bench.py` 與 `tests/test_script.py` 內對 `drivers.*` 的匯入路徑（配合 `*.py` 移入 `Instruments/drivers/`）。
-3. **更新測試與專案設定檔**：
-   * 更新 `tests/test_core_engine.py`（Profile 路徑改為 `Instruments/drivers/ITECH_IT6412.json`，Log 測試移除 `{project}`）。
-   * 更新 `tests/test_gui_regressions.py`（改測 `Instruments/drivers/`、`script_settings.json` 與新版 `set_profiles(bindings, root)` 簽章）。
-   * 更新 `.gitignore`（移除舊版 `projects/*/` 規則，改忽略 `Scripts/*/log/` 或視需求保留範例 `Scripts/`）。
-4. **回歸驗證**：
-   * 執行 `python -m unittest tests.test_core_engine tests.test_criteria_regressions`。
-   * 執行 `QT_QPA_PLATFORM=offscreen python -m unittest tests.test_gui_regressions`。
-   * 實機前確認 `File` / `Paths` 選單開啟外部路徑 `script_settings.json` 時，仍正確讀取主程式根目錄的 `Instruments/instruments.json` 並寫入該 Script 專屬 `log/`。
+1. **新增複用現有核心引擎的輕量 CLI 入口（`cli_run.py`）**：
+   * 放在專案根目錄（與 `main.py` 同層），直接呼叫 `app.core.sequence_engine.execute()` 與 `app.gui.log_formatter.display()`，不載入 PySide6、不恢復舊版 CLI 架構。
+   * 支援 `--script`（`script_settings.json` 或其資料夾，含任意外部磁碟路徑）、`--sn`、`--detail` 與 `--yes`（跳過互動安全確認提示）。
+   * 以背景執行緒執行 `execute()`，捕捉 `SIGINT`（`Ctrl+C`）時僅觸發 `stop_event.set()` 等待逆序關電與回讀驗證完成；結束碼採 `0`（`PASS` / `N/A`）、`1`（`FAIL` / `ERROR`）、`2`（參數錯誤）、`130`（取消安全確認）。
+   * 補寫 `cli_run.py` 離線單元測試，並同步更新 `README.md` 與目錄結構說明。
 
 
 ===== FILE: app/core/criteria_engine.py =====
@@ -362,7 +327,8 @@ from pathlib import Path
 from app.core.criteria_engine import evaluate
 from app.core.instrument_driver import Instrument, load_profile
 from app.core.safety_manager import SafetyManager
-from app.core.sequence_engine import APP_ROOT, resolve_profile_path
+from app.core.sequence_engine import APP_ROOT, load_bench, resolve_profile_path
+
 
 
 class ManualBench:
@@ -395,14 +361,7 @@ class ManualBench:
         import pyvisa
         from app.instrument_discovery import scan
 
-        raw_bindings = json.loads(
-            (self.app_root / 'Instruments' / 'instruments.json').read_text(encoding='utf-8')
-        )
-        bindings = (
-            raw_bindings.get('instruments', raw_bindings)
-            if isinstance(raw_bindings, dict)
-            else raw_bindings
-        )
+        bindings = load_bench(self.app_root)
         if role not in bindings:
             raise ValueError('Unknown role: ' + role)
         spec = bindings[role]
@@ -625,16 +584,15 @@ def validate(sequence, bench, profiles):
         if sid in ids and sid is not None:
             raise ValueError('Duplicate step ID')
         ids.add(sid)
-        if not s.get('enabled', True):
-            continue
         action = s.get('action')
         role = s.get('role')
         if action not in ('delay', 'check_limit', 'log', 'stop'):
             if role not in bench or role not in profiles or action not in profiles[role]['actions']:
                 raise ValueError(f'Unsupported {role}.{action}')
-        if action == 'delay' and not 0 <= s.get('params', {}).get('seconds', -1) <= 3600:
-            raise ValueError('Invalid delay')
-
+        if action == 'delay':
+            seconds = s.get('params', {}).get('seconds', -1)
+            if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or not 0 <= seconds <= 3600:
+                raise ValueError('Invalid delay')
 
 def load_script_settings(script_path: Path) -> dict:
     data = json.loads(Path(script_path).read_text(encoding='utf-8'))
@@ -642,6 +600,16 @@ def load_script_settings(script_path: Path) -> dict:
         raise ValueError('script_settings.json must use schema_version 2')
     if not isinstance(data.get('sequence'), dict):
         raise ValueError('Missing sequence section in script_settings.json')
+    return data
+
+def load_bench(app_root: Path) -> dict:
+    instruments_file = Path(app_root) / 'Instruments' / 'instruments.json'
+    data = json.loads(instruments_file.read_text(encoding='utf-8'))
+    if not isinstance(data, dict):
+        raise ValueError('Instruments/instruments.json must be a JSON object mapping role -> spec')
+    for role, spec in data.items():
+        if not isinstance(spec, dict) or not spec.get('profile'):
+            raise ValueError(f'Instrument role "{role}" must define a "profile" path')
     return data
 
 
@@ -669,9 +637,7 @@ def execute(
     criteria = settings.get('criteria', {})
     template = settings.get('log_template', {})
 
-    instruments_file = app_root / 'Instruments' / 'instruments.json'
-    raw_bench = json.loads(instruments_file.read_text(encoding='utf-8'))
-    bench = raw_bench.get('instruments', raw_bench) if isinstance(raw_bench, dict) else raw_bench
+    bench = load_bench(app_root)
     profiles = {
         role: load_profile(resolve_profile_path(app_root, spec['profile']))
         for role, spec in bench.items()
@@ -888,6 +854,361 @@ def re_safe(value):
     return re.sub(r'[^A-Za-z0-9_-]', '_', value)[:64]
 
 
+===== FILE: app/gui/command_tester.py =====
+"""Standalone dialog to test a single SCPI template and save it into a Driver Profile JSON."""
+import json
+import math
+import re
+from pathlib import Path
+
+from PySide6.QtCore import QThread, Signal
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QTextEdit,
+    QVBoxLayout,
+)
+
+from app.core.instrument_driver import load_profile
+
+ACTION_NAME_RE = re.compile(r'^[a-z][a-z0-9_]*$')
+TOKEN_RE = re.compile(r'{([^{}]+)}')
+ALLOWED_TOKENS = {'channel', 'value'}
+
+
+def validate_template(mode: str, template: str) -> set[str]:
+    text = template.strip()
+    if not text:
+        raise ValueError('SCPI template is required.')
+    if ';' in text or '\n' in text or '\r' in text:
+        raise ValueError('Semicolons and newlines are not allowed in SCPI templates.')
+    stripped = text.replace('{channel}', '').replace('{value}', '')
+    if '{' in stripped or '}' in stripped:
+        raise ValueError('Only {channel} and {value} placeholders are allowed.')
+    tokens = set(TOKEN_RE.findall(text))
+    if tokens - ALLOWED_TOKENS:
+        raise ValueError(f'Unsupported placeholders: {sorted(tokens - ALLOWED_TOKENS)}')
+    if mode == 'query' and not text.endswith('?'):
+        raise ValueError('Query templates should end with "?".')
+    if mode == 'command' and text.endswith('?'):
+        raise ValueError('Templates ending with "?" should use Query mode.')
+    return tokens
+
+
+def render_command(
+    template: str,
+    tokens: set[str],
+    channels: list[int],
+    channel_text: str,
+    value_text: str,
+) -> str:
+    kwargs: dict[str, object] = {}
+    if 'channel' in tokens:
+        try:
+            ch = int(channel_text.strip())
+        except ValueError as exc:
+            raise ValueError('Test Channel must be an integer.') from exc
+        if channels and ch not in channels:
+            raise ValueError(f'Channel {ch} is not in profile channels {channels}.')
+        kwargs['channel'] = ch
+    if 'value' in tokens:
+        try:
+            val = float(value_text.strip())
+        except ValueError as exc:
+            raise ValueError('Test Value must be a finite number.') from exc
+        if not math.isfinite(val):
+            raise ValueError('Test Value must be finite.')
+        kwargs['value'] = val
+    return template.strip().format(**kwargs)
+
+
+class ScpiTestWorker(QThread):
+    done = Signal(object)
+
+    def __init__(self, address: str, connection: dict, mode: str, scpi: str, parent=None):
+        super().__init__(parent)
+        self.address = address
+        self.connection = connection
+        self.mode = mode
+        self.scpi = scpi
+
+    def run(self):
+        rm = None
+        inst = None
+        try:
+            import pyvisa
+
+            rm = pyvisa.ResourceManager()
+            inst = rm.open_resource(self.address)
+            inst.timeout = int(self.connection.get('timeout_ms', 5000))
+            inst.read_termination = self.connection.get('read_termination', None)
+            inst.write_termination = self.connection.get('write_termination', '\n')
+            if self.mode == 'query':
+                reply = inst.query(self.scpi).strip()
+            else:
+                inst.write(self.scpi)
+                reply = '(Command sent; no query response)'
+            self.done.emit((True, reply))
+        except Exception as exc:
+            self.done.emit((False, str(exc)))
+        finally:
+            if inst is not None:
+                try:
+                    inst.close()
+                except Exception:
+                    pass
+            if rm is not None:
+                try:
+                    rm.close()
+                except Exception:
+                    pass
+
+
+class CommandTesterDialog(QDialog):
+    profile_saved = Signal(str)
+
+    def __init__(self, profile_path: Path, visa_address: str, parent=None):
+        super().__init__(parent)
+        self.profile_path = Path(profile_path).resolve()
+        self.visa_address = visa_address.strip()
+        self.profile = load_profile(self.profile_path)
+        self.worker: ScpiTestWorker | None = None
+        self.tested_signature: tuple[str, str] | None = None
+
+        self.setWindowTitle(f'Test & Save Command | {self.profile_path.name}')
+        self.resize(620, 480)
+
+        outer = QVBoxLayout(self)
+        notice = QLabel(
+            f'Shared Profile: {self.profile_path.name} (applies to all roles using {self.profile["model"]})\n'
+            f'Target VISA: {self.visa_address or "Not bound"}'
+        )
+        notice.setWordWrap(True)
+        outer.addWidget(notice)
+
+        form = QFormLayout()
+        outer.addLayout(form)
+
+        self.action_name = QLineEdit()
+        self.action_name.setPlaceholderText('e.g. measure_power or set_ovp')
+        form.addRow('Action Name', self.action_name)
+
+        self.mode = QComboBox()
+        self.mode.addItem('Query (read response)', 'query')
+        self.mode.addItem('Command (write only)', 'command')
+        form.addRow('Mode', self.mode)
+
+        self.template = QLineEdit()
+        self.template.setPlaceholderText('e.g. MEAS:POW{channel}? or VOLT{channel} {value}')
+        form.addRow('SCPI Template', self.template)
+
+        self.test_channel = QLineEdit()
+        channels = self.profile.get('channels', [])
+        if channels:
+            self.test_channel.setText(str(channels[0]))
+        form.addRow('Test Channel', self.test_channel)
+
+        self.test_value = QLineEdit()
+        self.test_value.setPlaceholderText('Used only when {value} is in template')
+        form.addRow('Test Value', self.test_value)
+
+        self.response_type = QComboBox()
+        self.response_type.addItems(['float', 'str', 'bool_01'])
+        form.addRow('Response Type', self.response_type)
+
+        self.unit = QLineEdit()
+        self.unit.setPlaceholderText('e.g. V, A, W, Hz (required for measure_*)')
+        form.addRow('Unit', self.unit)
+
+        self.min_value = QLineEdit()
+        self.min_value.setPlaceholderText('Required when {value} is in template')
+        form.addRow('Min Value', self.min_value)
+
+        self.max_value = QLineEdit()
+        self.max_value.setPlaceholderText('Required when {value} is in template')
+        form.addRow('Max Value', self.max_value)
+
+        self.readback = QLineEdit()
+        self.readback.setPlaceholderText('Optional existing query action name')
+        form.addRow('Readback Action', self.readback)
+
+        self.output = QTextEdit()
+        self.output.setReadOnly(True)
+        self.output.setPlaceholderText('Test response and validation log...')
+        outer.addWidget(self.output, 1)
+
+        buttons = QHBoxLayout()
+        outer.addLayout(buttons)
+        self.test_btn = QPushButton('Test Command')
+        self.test_btn.clicked.connect(self.run_test)
+        buttons.addWidget(self.test_btn)
+
+        self.save_btn = QPushButton('Save Command')
+        self.save_btn.setEnabled(False)
+        self.save_btn.clicked.connect(self.save_command)
+        buttons.addWidget(self.save_btn)
+
+        close_btn = QPushButton('Close')
+        close_btn.clicked.connect(self.close)
+        buttons.addWidget(close_btn)
+
+        self.mode.currentIndexChanged.connect(self._on_input_changed)
+        self.template.textChanged.connect(self._on_input_changed)
+        self._on_input_changed()
+
+    def _current_signature(self) -> tuple[str, str]:
+        return (self.mode.currentData(), self.template.text().strip())
+
+    def _on_input_changed(self, *_):
+        mode = self.mode.currentData()
+        text = self.template.text()
+        self.test_channel.setEnabled('{channel}' in text)
+        self.test_value.setEnabled('{value}' in text)
+        self.response_type.setEnabled(mode == 'query')
+        self.min_value.setEnabled('{value}' in text)
+        self.max_value.setEnabled('{value}' in text)
+        self.save_btn.setEnabled(self.tested_signature == self._current_signature())
+
+    def run_test(self):
+        if self.worker is not None and self.worker.isRunning():
+            return
+        if not self.visa_address:
+            QMessageBox.warning(
+                self,
+                'VISA Address Required',
+                'Scan & Select Instrument (or enter a VISA Address) before testing.',
+            )
+            return
+        mode = self.mode.currentData()
+        template = self.template.text().strip()
+        try:
+            tokens = validate_template(mode, template)
+            scpi = render_command(
+                template,
+                tokens,
+                self.profile.get('channels', []),
+                self.test_channel.text(),
+                self.test_value.text(),
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, 'Invalid Template / Parameters', str(exc))
+            return
+
+        if mode == 'command':
+            reply = QMessageBox.question(
+                self,
+                'Confirm Write Command',
+                f'Send write command to {self.visa_address}?\n\n{scpi}\n\n'
+                'Verify wiring, limits, and protection before proceeding.',
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+
+        self.test_btn.setEnabled(False)
+        self.save_btn.setEnabled(False)
+        self.output.append(f'>> {scpi}')
+        connection = self.profile.get('connection', {})
+        self.worker = ScpiTestWorker(self.visa_address, connection, mode, scpi, self)
+        self.worker.done.connect(self._on_test_done)
+        self.worker.start()
+
+    def _on_test_done(self, payload):
+        self.test_btn.setEnabled(True)
+        ok, message = payload
+        if ok:
+            self.output.append(f'<< {message}')
+            self.tested_signature = self._current_signature()
+            self.save_btn.setEnabled(True)
+        else:
+            self.output.append(f'ERROR: {message}')
+            self.tested_signature = None
+            self.save_btn.setEnabled(False)
+
+    def save_command(self):
+        if self.tested_signature != self._current_signature():
+            QMessageBox.warning(self, 'Test Required', 'Test the current SCPI template first.')
+            return
+        name = self.action_name.text().strip()
+        if not ACTION_NAME_RE.match(name):
+            QMessageBox.warning(
+                self,
+                'Invalid Action Name',
+                'Use lowercase letters, digits, and underscores (starting with a letter).',
+            )
+            return
+        mode = self.mode.currentData()
+        template = self.template.text().strip()
+        try:
+            tokens = validate_template(mode, template)
+        except ValueError as exc:
+            QMessageBox.warning(self, 'Invalid Template', str(exc))
+            return
+        unit = self.unit.text().strip()
+        if name.startswith('measure_') and not unit:
+            QMessageBox.warning(self, 'Unit Required', 'Actions starting with measure_ need a unit.')
+            return
+        entry: dict[str, object] = {mode: template}
+        if mode == 'query':
+            resp = 'float' if name.startswith('measure_') else self.response_type.currentText()
+            entry['response'] = resp
+            entry['unit'] = unit
+        if 'value' in tokens:
+            try:
+                low = float(self.min_value.text().strip())
+                high = float(self.max_value.text().strip())
+            except ValueError:
+                QMessageBox.warning(
+                    self, 'Value Limits Required', 'Enter numeric Min and Max values.'
+                )
+                return
+            if not (math.isfinite(low) and math.isfinite(high) and low <= high):
+                QMessageBox.warning(
+                    self, 'Invalid Value Limits', 'Min Value must be finite and <= Max Value.'
+                )
+                return
+            entry['value'] = {'minimum': low, 'maximum': high, 'unit': unit}
+        readback = self.readback.text().strip()
+        if readback:
+            entry['readback'] = readback
+        raw = json.loads(self.profile_path.read_text(encoding='utf-8'))
+        actions = raw.setdefault('actions', {})
+        if name in actions:
+            ans = QMessageBox.question(
+                self,
+                'Overwrite Action',
+                f'Action "{name}" already exists in {self.profile_path.name}. Overwrite?',
+            )
+            if ans != QMessageBox.StandardButton.Yes:
+                return
+        backup_text = self.profile_path.read_text(encoding='utf-8')
+        actions[name] = entry
+        self.profile_path.write_text(
+            json.dumps(raw, indent=2, ensure_ascii=False) + '\n',
+            encoding='utf-8',
+        )
+        try:
+            self.profile = load_profile(self.profile_path)
+        except Exception as exc:
+            self.profile_path.write_text(backup_text, encoding='utf-8')
+            QMessageBox.warning(self, 'Profile Validation Failed', str(exc))
+            return
+        self.output.append(f'Saved action "{name}" to {self.profile_path.name}')
+        self.profile_saved.emit(name)
+
+    def closeEvent(self, event):
+        if self.worker is not None and self.worker.isRunning():
+            QMessageBox.warning(self, 'Busy', 'Wait for the current VISA operation to finish.')
+            event.ignore()
+            return
+        super().closeEvent(event)
+
+
 ===== FILE: app/gui/criteria_editor.py =====
 """Per-measurement criteria editor. No instrument I/O."""
 from PySide6.QtWidgets import (QDialog,QFormLayout,QComboBox,QDoubleSpinBox,QCheckBox,
@@ -974,6 +1295,7 @@ from PySide6.QtWidgets import (
 )
 from app.core.instrument_driver import load_profile
 from app.core.sequence_engine import resolve_profile_path
+from app.gui.command_tester import CommandTesterDialog
 
 
 class DiscoveryWorker(QThread):
@@ -1019,6 +1341,7 @@ class DevicePicker(QDialog):
 
 
 class InstrumentEditor(QWidget):
+    profile_updated = Signal(str)
     def __init__(self, root, parent=None):
         super().__init__(parent)
         self.root = Path(root).resolve()
@@ -1052,10 +1375,34 @@ class InstrumentEditor(QWidget):
         self.scan_button.clicked.connect(self.scan_and_select)
         row.addWidget(self.scan_button)
         self.clear_button = QPushButton('Clear Binding')
+        self.command_button = QPushButton('Test && Save Command...')
+        self.command_button.clicked.connect(self.open_command_tester)
+        layout.addWidget(self.command_button)
         self.clear_button.clicked.connect(self.clear_binding)
         row.addWidget(self.clear_button)
         self.profile.currentIndexChanged.connect(self.show_profile)
         layout.addStretch()
+        
+    def open_command_tester(self):
+        owner = self.window()
+        if getattr(owner, 'worker', None) and owner.worker.isRunning():
+            QMessageBox.warning(self, 'Busy', 'Stop the running sequence before testing commands.')
+            return
+        if getattr(owner, 'manual', None) and owner.manual.isRunning():
+            QMessageBox.warning(self, 'Busy', 'Disconnect Manual Control before testing commands.')
+            return
+
+        profile_path = self.profile.currentData()
+        if not profile_path:
+            QMessageBox.warning(self, 'Profile required', 'Select an instrument Profile first.')
+            return
+        dlg = CommandTesterDialog(Path(profile_path), self.address.text().strip(), self)
+        dlg.profile_saved.connect(self.on_profile_saved)
+        dlg.exec()
+
+    def on_profile_saved(self, action_name: str):
+        self.show_profile()
+        self.profile_updated.emit(action_name)
 
     def available_profiles(self):
         return sorted((self.root / 'Instruments' / 'drivers').glob('*.json'))
@@ -1334,6 +1681,7 @@ from PySide6.QtWidgets import (
 from app.core.instrument_driver import load_profile
 from app.core.sequence_engine import (
     execute,
+    load_bench,
     load_script_settings,
     resolve_profile_path,
     validate,
@@ -1409,6 +1757,9 @@ class Window(QMainWindow):
         self.manual_busy = False
         self.manual_dialog = None
         self.manual_closing = False
+
+        self.settings = InstrumentEditor(ROOT)
+        self.settings.profile_updated.connect(self.on_profile_updated)
 
         outer = QWidget()
         self.setCentralWidget(outer)
@@ -1522,6 +1873,10 @@ class Window(QMainWindow):
         self._ensure_default_files()
         self.load_script()
 
+    def on_profile_updated(self, action_name: str):
+        self.sequence.set_profiles(self.bindings, ROOT)
+        self.log.append(f'Profile updated with action "{action_name}"; action menus refreshed')
+
     @staticmethod
     def _default_settings(name):
         return {
@@ -1563,7 +1918,7 @@ class Window(QMainWindow):
 
     def load_script(self):
         try:
-            self.bindings = json.loads(INSTRUMENTS_FILE.read_text(encoding='utf-8'))
+            self.bindings = load_bench(ROOT)
             self.bench.clear()
             self.bench.addItems(self.bindings)
             self.settings.bind(self.bindings)
@@ -2819,7 +3174,7 @@ class VisaInstrument:
         return False
 
 
-===== FILE: gui_main.py =====
+===== FILE: main.py =====
 from app.gui.main_window import main
 if __name__=='__main__':main()
 
@@ -2827,153 +3182,150 @@ if __name__=='__main__':main()
 ===== FILE: README.md =====
 # Instrument Automation Studio
 
-一套以 Python 3.12 與 PyVISA 打造的儀器自動化控制與測試系統。專案內含 **GUI 序列自動化介面**（PySide6 + SCPI Profile JSON）與 **CLI 實機測試入口**，並內建上電安全確認、輸出回讀檢查與例外逆序關電機制。
+一套以 Python 3.12、PySide6 與 PyVISA 打造的儀器自動化控制與測試系統。透過 JSON 格式的 SCPI Profile 驅動儀器，提供視覺化序列編輯、量測上下限（Criteria）判定、單步手動控制，以及上電安全確認與例外逆序關電機制。
 
 ---
 
 ## 快速啟動
 
-### 1. 啟動 GUI 介面
-
+### 1. 啟動 GUI 主程式
 ```powershell
-python gui_main.py
-```
-
-用於管理共用儀器清單、編輯測試序列（Main Sequence / Normal Shutdown）、設定量測上下限（Criteria）、執行單步手動控制，以及檢視即時與歷史 Log。
-
-### 2. 執行 CLI 實機測試腳本
-
-```powershell
-# 開啟互動選單，選擇 tests/ 底下可用的實機腳本
 python main.py
-
-# 直接指定腳本名稱並傳入選用參數
-python main.py --test test_script --opt tolerance_v=0.2
 ```
+用於管理共用設備清單、編輯測試序列（Main Sequence / Normal Shutdown）、設定量測上下限、執行手動控制與檢視執行紀錄。
 
-CLI 入口採用無狀態（stateless）即時 VISA 掃描，依腳本宣告的 `REQUIRE_SN` 決定是否提示掃描產品序號（`SN`），並依 `FIELDS` 將結果寫入 `log/`。
-
-### 3. 執行單元與回歸測試
-
+### 2. 執行單元與回歸測試
 ```powershell
 python -m unittest tests.test_core_engine tests.test_criteria_regressions
-QT_QPA_PLATFORM=offscreen python -m unittest tests.test_gui_regressions
+$env:QT_QPA_PLATFORM = "offscreen"
+python -m unittest tests.test_gui_regressions
 ```
-
-以上測試涵蓋 Criteria 判定、Profile 範圍防護、逆序關電與 GUI 草稿操作。
-
----
-
-## 目前支援儀器與驅動
-
-| 廠牌與型號 | 類型 | JSON Profile（GUI 引擎） | Python Driver（CLI / 舊版保留） |
-| :--- | :--- | :--- | :--- |
-| ITECH IT6412 | 雙通道直流電源供應器 | `ITECH_IT6412.json` | `ITECH_IT6412.py` |
-| ITECH IT6432 | 雙通道雙極性電源／電池模擬器 | `ITECH_IT6432.json` | `ITECH_IT6432.py` |
-| Keysight DSOS054A | 4 通道示波器 | `Keysight_DSOS054A.json` | `Keysight_DSOS054A.py` |
-| Picotest M3500A | 6.5 位數數位電表 | `Picotest_M3500A.json` | `Picotest_M3500A.py` |
-
-> **備註**：`instrument_discovery.py` 目前僅掃描結尾為 `::INSTR` 的 VISA 資源（送出唯讀 `*IDN?`），不包含 LAN SOCKET 網路探索。若出現多台同型號且未指定序號，CLI 端支援互動選台或透過拔插通訊線辨識實體設備。
+測試涵蓋 Criteria 判定、SCPI Profile 範圍防護、逆序關電順序與 GUI 草稿操作，不需要連接實體儀器即可執行。
 
 ---
 
-## 資料夾結構（目標架構 vs. 現況過渡）
+## 支援儀器 Profile
 
-專案正從舊版 `projects/` 結構重構為 **「全域共用設備（`Instruments/`）＋ 獨立腳本資料夾（`Scripts/`）」**，完全取消 `Project` 概念：
+| 廠牌與型號 | 類型 | Profile 檔案 |
+| :--- | :--- | :--- |
+| ITECH IT6412 | 雙通道直流電源供應器 | `Instruments/drivers/ITECH_IT6412.json` |
+| ITECH IT6432 | 雙通道雙極性電源／電池模擬器 | `Instruments/drivers/ITECH_IT6432.json` |
+| Keysight DSOS054A | 4 通道示波器 | `Instruments/drivers/Keysight_DSOS054A.json` |
+| Picotest M3500A | 6.5 位數數位電表 | `Instruments/drivers/Picotest_M3500A.json` |
+
+> **備註**：`app/instrument_discovery.py` 目前僅掃描結尾為 `::INSTR` 的 VISA 資源（送出唯讀 `*IDN?`），不包含 LAN SOCKET 網路探索。
+
+---
+
+## 專案目錄結構
 
 ```text
 Instrument_Automation_Studio/
+├── app/                          # 程式本體套件
+│   ├── instrument_discovery.py   # VISA *IDN? 即時探索
+│   ├── visa_base.py              # 底層 PyVISA 連線封裝
+│   ├── core/                     # 序列引擎、Profile 驗證、安全管理、Criteria 與 Log 輸出
+│   └── gui/                      # PySide6 主視窗、序列編輯器、儀器綁定與手動控制
 ├── Instruments/
 │   ├── instruments.json          # 全域共用設備清單（Logical Role、Profile、Serial、VISA Address）
-│   └── drivers/
-│       ├── ITECH_IT6412.json     # 各型號 SCPI Profile（schema_version: 1）
-│       ├── ITECH_IT6432.json
-│       ├── Keysight_DSOS054A.json
-│       ├── Picotest_M3500A.json
-│       └── *.py                  # 舊版 Python Driver，暫時保留並逐步清除
+│   └── drivers/                  # 各型號 SCPI Profile（*.json）
 ├── Scripts/
 │   ├── Script_A/
-│   │   ├── script_settings.json  # 單檔腳本設定（整合序列、關電、Criteria 與 Log 模板）
+│   │   ├── script_settings.json  # 單檔腳本設定（序列、關電、Criteria 與 Log 模板）
 │   │   └── log/                  # 該 Script 專屬 Log 目錄（不建 SN 子資料夾）
-│   └── Script_B/
+│   └── TestScript/
 │       ├── script_settings.json
 │       └── log/
-├── common/                       # 底層 VisaInstrument 封裝與 CLI open_bench()
-├── core/                         # 序列引擎、Profile 驗證、安全管理、Criteria 與 Log 輸出
-├── gui/                          # PySide6 主視窗、序列編輯器、儀器綁定與手動控制
-├── tests/                        # CLI 實機腳本與自動化回歸測試
-├── gui_main.py                   # GUI 啟動入口
-├── instrument_discovery.py       # VISA *IDN? 探索與拔插線辨識工具
-└── main.py                       # CLI 啟動入口
+├── tests/                        # 離線單元與 GUI 回歸測試
+├── main.py                   # GUI 啟動入口
+├── pyproject.toml
+├── README.md
+└── AGENTS.md
 ```
-
-> **現況提醒**：目前的程式碼檔案仍處於遷移前狀態（設定檔仍在 `projects/example/` 與 `projects/MyTest/`、Profile 仍在 `drivers/profiles/`、GUI 選單仍顯示 `Project` 相關字樣），待依 `Agents.md` 完成重構後即會全面對齊上述結構。
 
 ---
 
-## 設定檔與日常操作流程
+## 日常操作流程
 
 ### 1. 綁定共用儀器（`Instruments/instruments.json`）
+1. 在左側 **Bench / Instruments** 清單新增或選擇邏輯角色（Logical Role，例如 `PSU_CORE`），並指定對應的 SCPI Profile。
+2. 點擊 **Scan & Select Instrument**，背景執行緒會送出唯讀 `*IDN?` 掃描連線設備，並自動排除已被其他角色佔用的儀器。
+3. 確認選取實體設備後點擊 **Save Instrument**，將 Serial 與 VISA Address 寫入 `Instruments/instruments.json`（不會開啟電源輸出，也不會驗證未完成的序列草稿）。
 
-1. 在左側 **Bench / Instruments** 清單新增或點選邏輯角色（Logical Role，例如 `PSU_CORE`）並選擇對應的型號 Profile。
-2. 點擊 **Scan & Select Instrument**，背景執行緒會以唯讀 `*IDN?` 掃描連線設備並自動排除已被其他角色佔用的儀器。
-3. 明確選定實體設備後，點擊 **Save Instrument** 將 Serial 與 VISA Address 寫入清單（此動作不會開啟輸出，也不會檢查未完成的序列草稿）。
-
-### 2. 編輯與儲存腳本（`script_settings.json`）
-
+### 2. 編輯與管理腳本（`script_settings.json`）
 * 每份 Script 放在獨立資料夾內，使用單一 `script_settings.json`（`schema_version: 2`）整份一次讀寫，內含 `script`、`sequence`（`steps` 與 `normal_shutdown`）、`criteria` 與 `log_template`。
 * 腳本只引用 `Logical Role`，不複製儀器序號、VISA 位址或 Profile 內容，方便不同測試流程共用同一套桌面設備。
-* 支援的 Criteria 判定類型包含：`range`、`minimum`、`maximum`、`target_tolerance`、`equal`、`not_equal`；未設定 Criteria 時結果記為 `N/A`。
-* GUI 選單規劃拆分為兩組：
-  * **`File`**：`New Script`、`Open Script`（可選任意磁碟路徑的 `script_settings.json`）、`Save Script`、`Save Script As`、`New Instrument Profile`。
+* 支援的 Criteria 類型：`range`、`minimum`、`maximum`、`target_tolerance`、`equal`、`not_equal`；未設定 Criteria 時判定為 `N/A`。
+* 選單功能分工：
+  * **`File`**：`New Script`、`Open Script`（可開啟任意磁碟路徑的 `script_settings.json`）、`Save Script`、`Save Script As`、`New Instrument Profile`。
   * **`Paths`**：`Open Script Folder`、`Open Script Settings`、`Open Instruments Folder`、`Open Instruments Settings`、`Open Driver Profiles`、`Open Log Folder`。
 
 ### 3. Log 輸出規則
-
 * Log 目錄自動跟隨目前開啟的 `script_settings.json`，儲存在同層的 `log/` 資料夾（例如開啟 `D:\Test\Script_A\script_settings.json` 時，自動寫入 `D:\Test\Script_A\log\`）。
-* 不依 `SN` 建立子資料夾；所有 `SN` 的客戶端 `.csv` 報表與詳細 `execution.jsonl` 執行紀錄會並存在同一層 `log/`，並透過 `SN`、時間戳與獨立 `run_id` 避免覆蓋。
+* 不依 `SN` 建立子資料夾；所有 `SN` 的 `.csv` 報表與 `_execution.jsonl` 執行紀錄並存在同一層 `log/`，透過 `SN`、時間戳與 8 碼 `run_id` 避免覆蓋。
 
 ---
 
 ## 硬體操作安全說明
 
-* **掃描不等於連線或安全關閉**：`Scan & Select Instrument` 僅查詢 `*IDN?`，不會確認輸出處於 `OFF` 狀態。
-* **上電前確認**：啟動序列或手動點擊 `Output ON` 前都會跳出確認視窗；手動開啟輸出前會先回讀 `get_output_state`，確認為 `OFF` 才送出開啟指令。
-* **例外逆序關電**：電源輸出會被追蹤記錄；無論正常結束、按下 `Stop` 或通訊中斷，系統都會依開啟的相反順序送出 `output_off` 並回讀驗證狀態。
-* **Profile 範圍防護**：SCPI 指令範本禁止換行、分號與未知佔位符，且寫入數值必須落在 Profile 定義的上下限內。新建的 Profile 預設標記為 `READ ONLY / UNVERIFIED`，上電實測前請先核對原廠手冊與接線極性。
+* **掃描不等於安全關閉**：`Scan & Select Instrument` 僅查詢 `*IDN?`，不會確認輸出處於 `OFF` 狀態。
+* **上電前確認**：執行序列或手動點擊 `Output ON` 前都會跳出確認視窗；手動開啟輸出前會先回讀 `get_output_state`，確認為 `OFF` 才送出開啟指令。
+* **例外逆序關電**：所有開啟的電源通道會被追蹤記錄；無論正常結束、按下 `Stop` 或通訊中斷，系統都會依開啟的相反順序送出 `output_off` 並回讀驗證。
+* **Profile 範圍防護**：SCPI 指令範本禁止換行、分號與未知佔位符，寫入數值必須落在 Profile 定義的上下限內。新建的 Profile 預設標記為 `READ ONLY / UNVERIFIED`，上電實測前請先核對原廠手冊與接線極性。
 
 
 ===== FILE: tests/test_core_engine.py =====
-import unittest,tempfile,json
+import tempfile
+import unittest
 from pathlib import Path
 from app.core.criteria_engine import evaluate
-from app.core.instrument_driver import load_profile,Instrument,UnsupportedAction
-from app.core.safety_manager import SafetyManager
+from app.core.instrument_driver import Instrument, UnsupportedAction, load_profile
 from app.core.log_manager import write_customer
+from app.core.safety_manager import SafetyManager
+
+
 class Tests(unittest.TestCase):
     def test_criteria(self):
-        self.assertEqual(evaluate(0.9,{'type':'range','minimum':0.8,'maximum':0.9}),'PASS')
-        self.assertEqual(evaluate(1,{'type':'maximum','maximum':0.5}),'FAIL')
-        self.assertEqual(evaluate(1,None),'N/A')
+        self.assertEqual(evaluate(0.9, {'type': 'range', 'minimum': 0.8, 'maximum': 0.9}), 'PASS')
+        self.assertEqual(evaluate(1, {'type': 'maximum', 'maximum': 0.5}), 'FAIL')
+        self.assertEqual(evaluate(1, None), 'N/A')
+
     def test_profile(self):
-        p=load_profile(Path(__file__).parents[1]/'drivers/profiles/ITECH_IT6412.json')
-        x=Instrument('TEST',p)
-        with self.assertRaises(UnsupportedAction):x.perform('nonexistent')
-        with self.assertRaises(ValueError):x.perform('set_voltage',channel=1,value=100)
+        p = load_profile(Path(__file__).parents[1] / 'Instruments/drivers/ITECH_IT6412.json')
+        x = Instrument('TEST', p)
+        with self.assertRaises(UnsupportedAction):
+            x.perform('nonexistent')
+        with self.assertRaises(ValueError):
+            x.perform('set_voltage', channel=1, value=100)
+
     def test_shutdown_reverse(self):
         class Device:
-            profile={'actions':{'get_output_state':{}}}
-            def perform(self,action,**params):
-                events.append((action,params['channel']))
-                return False if action=='get_output_state' else None
-        events=[];s=SafetyManager({'a':Device()},lambda *a,**k:None)
-        s.on('a',1);s.on('a',2);self.assertEqual(s.fallback(),[])
-        self.assertEqual([c for a,c in events if a=='output_off'],[2,1])
+            profile = {'actions': {'get_output_state': {}}}
+
+            def perform(self, action, **params):
+                events.append((action, params['channel']))
+                return False if action == 'get_output_state' else None
+
+        events = []
+        s = SafetyManager({'a': Device()}, lambda *a, **k: None)
+        s.on('a', 1)
+        s.on('a', 2)
+        self.assertEqual(s.fallback(), [])
+        self.assertEqual([c for a, c in events if a == 'output_off'], [2, 1])
+
     def test_log(self):
         with tempfile.TemporaryDirectory() as d:
-            p=write_customer(d,{'filename':'{project}_{run_id}.csv'}, {'project':'X','run_id':'abc'},[{'id':'v','step':'1','value':2,'unit':'V','result':'PASS'}])
-            self.assertIn('Value',p.read_text(encoding='utf-8-sig'))
-if __name__=='__main__':unittest.main()
+            p = write_customer(
+                d,
+                {'filename': '{SN}_{run_id}.csv'},
+                {'SN': 'SN001', 'run_id': 'abc12345'},
+                [{'id': 'v', 'step': '1', 'value': 2, 'unit': 'V', 'result': 'PASS'}],
+            )
+            self.assertIn('Value', p.read_text(encoding='utf-8-sig'))
+
+
+if __name__ == '__main__':
+    unittest.main()
 
 
 ===== FILE: tests/test_criteria_regressions.py =====
@@ -2992,44 +3344,191 @@ if __name__=='__main__':unittest.main()
 
 ===== FILE: tests/test_gui_regressions.py =====
 """Run with: QT_QPA_PLATFORM=offscreen python -m unittest tests.test_gui_regressions"""
-import os,unittest
+import inspect
+import os
+import unittest
 from pathlib import Path
-os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 try:
     from PySide6.QtWidgets import QApplication
-    from app.gui.sequence_editor import SequenceEditor
     from app.gui.main_window import Window
-    HAS_QT=True
-except ImportError:
-    HAS_QT=False
+    from app.gui.sequence_editor import SequenceEditor
 
-@unittest.skipUnless(HAS_QT,'PySide6/PyVISA not installed')
+    HAS_QT = True
+except ImportError:
+    HAS_QT = False
+
+
+@unittest.skipUnless(HAS_QT, 'PySide6/PyVISA not installed')
 class GuiRegressions(unittest.TestCase):
     @classmethod
-    def setUpClass(cls):cls.app=QApplication.instance() or QApplication([])
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def test_draft_reorder_duplicate_and_profile_refresh(self):
-        root=Path(__file__).resolve().parents[1]
-        editor=SequenceEditor()
-        bindings={'psu':{'profile':'../../drivers/profiles/ITECH_IT6412.json'}}
-        editor.set_profiles(bindings,root/'projects'/'example')
+        root = Path(__file__).resolve().parents[1]
+        editor = SequenceEditor()
+        bindings = {'psu': {'profile': 'Instruments/drivers/ITECH_IT6412.json'}}
+        editor.set_profiles(bindings, root)
         editor.main.load_steps([
-            {'id':'a','role':'psu','action':'set_voltage','params':{'channel':1,'value':''}},
-            {'id':'b','action':'delay','params':{'seconds':''}}
+            {'id': 'a', 'role': 'psu', 'action': 'set_voltage', 'params': {'channel': 1, 'value': ''}},
+            {'id': 'b', 'action': 'delay', 'params': {'seconds': ''}},
         ])
         editor.main.table.selectRow(0)
         editor.main.move(1)
-        self.assertEqual([x['id'] for x in editor.main.to_steps(validate=False)],['b','a'])
+        self.assertEqual([x['id'] for x in editor.main.to_steps(validate=False)], ['b', 'a'])
         editor.main.duplicate()
-        self.assertEqual(editor.main.table.rowCount(),3)
-        editor.set_profiles(bindings,root/'projects'/'example')
-        self.assertEqual(editor.main.table.rowCount(),3)
-        with self.assertRaises(ValueError):editor.data(validate=True)
+        self.assertEqual(editor.main.table.rowCount(), 3)
+        editor.set_profiles(bindings, root)
+        self.assertEqual(editor.main.table.rowCount(), 3)
+        with self.assertRaises(ValueError):
+            editor.data(validate=True)
+
     def test_save_instrument_does_not_validate_draft(self):
-        root=Path(__file__).resolve().parents[1]
-        # Confirm Save Instrument implementation is independent of Sequence validation.
-        import inspect
-        code=inspect.getsource(Window.save_bindings)
-        self.assertNotIn('validate_script',code)
-        self.assertNotIn('self.sequence.data(',code)
+        code = inspect.getsource(Window.save_bindings)
+        self.assertNotIn('validate_script', code)
+        self.assertNotIn('self.sequence.data(', code)
+
+
+===== FILE: tests/test_profiles.py =====
+"""Offline regression tests for Instruments/drivers/*.json SCPI profiles."""
+import math
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from app.core.instrument_driver import Instrument, UnsupportedAction, load_profile
+
+ROOT = Path(__file__).resolve().parents[1]
+DRIVERS_DIR = ROOT / 'Instruments' / 'drivers'
+EXPECTED_PROFILES = (
+    'ITECH_IT6412.json',
+    'ITECH_IT6432.json',
+    'Picotest_M3500A.json',
+    'Keysight_DSOS054A.json',
+)
+
+
+class ProfileOfflineTests(unittest.TestCase):
+    def _load(self, filename: str) -> dict:
+        return load_profile(DRIVERS_DIR / filename)
+
+    def test_all_four_profiles_load_and_have_valid_readback_and_units(self):
+        for filename in EXPECTED_PROFILES:
+            with self.subTest(profile=filename):
+                profile = self._load(filename)
+                self.assertEqual(profile['schema_version'], 1)
+                actions = profile['actions']
+                self.assertIn('identify', actions)
+                for action_name, spec in actions.items():
+                    readback = spec.get('readback')
+                    if readback:
+                        self.assertIn(
+                            readback,
+                            actions,
+                            f'{filename}: {action_name} readback "{readback}" missing',
+                        )
+                    if action_name.startswith('measure_'):
+                        self.assertEqual(spec.get('response'), 'float')
+                        self.assertIn('unit', spec)
+
+    def test_it6412_dual_channel_and_limits(self):
+        profile = self._load('ITECH_IT6412.json')
+        self.assertEqual(profile['channels'], [1, 2])
+        self.assertIn('{channel}', profile['actions']['set_voltage']['command'])
+        self.assertIn('{channel}', profile['actions']['output_on']['command'])
+        self.assertIn('{channel}', profile['actions']['get_output_state']['query'])
+
+        inst = Instrument('TEST', profile)
+        with self.assertRaises(ValueError):
+            inst.perform('set_voltage', channel=3, value=3.3)
+        with self.assertRaises(ValueError):
+            inst.perform('set_voltage', channel=1, value=9.1)
+        with self.assertRaises(ValueError):
+            inst.perform('set_current', channel=1, value=5.1)
+
+    def test_it6432_single_channel_commands_omit_channel_suffix(self):
+        profile = self._load('ITECH_IT6432.json')
+        self.assertEqual(profile['channels'], [1])
+        for action_name, spec in profile['actions'].items():
+            template = spec.get('command', spec.get('query', ''))
+            self.assertNotIn(
+                '{channel}',
+                template,
+                f'IT6432 single-channel action {action_name} should not use {{channel}}',
+            )
+
+        inst = Instrument('TEST', profile)
+        with self.assertRaises(ValueError):
+            inst.perform('set_current', value=0.001)
+        with self.assertRaises(ValueError):
+            inst.perform('set_ovp', value=30.1)
+
+    def test_m3500a_dmm_actions_and_limits(self):
+        profile = self._load('Picotest_M3500A.json')
+        self.assertEqual(profile['channels'], [])
+        for key in (
+            'measure_voltage',
+            'measure_current',
+            'measure_resistance_2w',
+            'measure_resistance_4w',
+            'measure_frequency',
+        ):
+            self.assertIn(key, profile['actions'])
+
+        inst = Instrument('TEST', profile)
+        with self.assertRaises(ValueError):
+            inst.perform('set_dcv_nplc', value=20)
+        with self.assertRaises(ValueError):
+            inst.perform('set_sample_count', value=50001)
+
+    def test_dsos054a_scope_channels_and_measurements(self):
+        profile = self._load('Keysight_DSOS054A.json')
+        self.assertEqual(profile['channels'], [1, 2, 3, 4])
+        for key in (
+            'digitize',
+            'digitize_channel',
+            'measure_frequency',
+            'measure_vpp',
+            'measure_vmax',
+            'measure_vmin',
+        ):
+            self.assertIn(key, profile['actions'])
+
+        inst = Instrument('TEST', profile)
+        with self.assertRaises(ValueError):
+            inst.perform('measure_vpp', channel=5)
+        with self.assertRaises(ValueError):
+            inst.perform('set_channel_scale', channel=1, value=20.0)
+        with self.assertRaises(UnsupportedAction):
+            inst.perform('nonexistent_action')
+
+    def test_invalid_sentinel_and_command_formatting_with_mock_io(self):
+        scope_inst = Instrument('TEST', self._load('Keysight_DSOS054A.json'))
+        sent: list[str] = []
+
+        def fake_query(cmd: str) -> str:
+            sent.append(cmd)
+            return '32768.5'
+
+        with patch.object(scope_inst, 'query', side_effect=fake_query):
+            freq = scope_inst.perform('measure_frequency', channel=2)
+        self.assertTrue(math.isclose(freq, 32768.5))
+        self.assertEqual(sent, [':MEASure:FREQuency? CHANnel2'])
+
+        with patch.object(scope_inst, 'query', return_value='9.99999E+37'):
+            with self.assertRaises(ValueError):
+                scope_inst.perform('measure_vpp', channel=1)
+
+        it6432_inst = Instrument('TEST', self._load('ITECH_IT6432.json'))
+        it6432_sent: list[str] = []
+        with patch.object(it6432_inst, 'write', side_effect=it6432_sent.append):
+            it6432_inst.perform('output_on', channel=1)
+        self.assertEqual(it6432_sent, ['OUTP ON'])
+
+
+if __name__ == '__main__':
+    unittest.main()
 
 

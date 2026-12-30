@@ -199,13 +199,17 @@ class StepTable(QWidget):
         old_ch = (params or {}).get('channel', channel.currentData())
         channel.blockSignals(True)
         channel.clear()
-        if '{channel}' in template:
-            for c in self.profiles.get(role, {}).get('channels', []):
+        profile_channels = self.profiles.get(role, {}).get('channels', [])
+        needs_channel = '{channel}' in template or (
+            action in ('output_on', 'output_off') and bool(profile_channels)
+        )
+        if needs_channel:
+            for c in profile_channels:
                 channel.addItem(f'CH{c}', c)
             if old_ch is not None and channel.findData(old_ch) < 0:
                 channel.addItem(f'CH{old_ch} (unknown)', old_ch)
             channel.setCurrentIndex(max(0, channel.findData(old_ch)))
-        channel.setEnabled(channel.count() > 0)
+
         channel.blockSignals(False)
 
         item = self.table.item(row, 4)
@@ -287,8 +291,12 @@ class StepTable(QWidget):
                 raise ValueError(f'Row {r + 1}: unsupported {role}.{action}')
             params = {}
             channel = self.table.cellWidget(r, 2).currentData()
-            if '{channel}' in template:
-                if validate and channel not in self.profiles.get(role, {}).get('channels', []):
+            profile_channels = self.profiles.get(role, {}).get('channels', [])
+            needs_channel = '{channel}' in template or (
+                action in ('output_on', 'output_off') and bool(profile_channels)
+            )
+            if needs_channel:
+                if validate and channel not in profile_channels:
                     raise ValueError(f'Row {r + 1}: invalid channel')
                 if channel is not None:
                     params['channel'] = channel

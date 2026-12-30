@@ -85,7 +85,13 @@ class ManualBench:
         self.connect(role)
         inst = self.devices[role]
         if action in ('output_on', 'output_off'):
-            ch = params['channel']
+            ch = params.get('channel')
+            if ch is None:
+                ch_list = inst.profile.get('channels', [])
+                if len(ch_list) == 1:
+                    ch = ch_list[0]
+                else:
+                    raise ValueError(f'{role}.{action} requires channel')
             if action == 'output_on':
                 if 'get_output_state' not in inst.profile['actions']:
                     raise RuntimeError('Output state readback unsupported; cannot verify OFF before ON')
