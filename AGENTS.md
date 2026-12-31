@@ -109,7 +109,10 @@ Instrument_Automation_Studio/
   ```powershell
   python -m unittest tests.test_core_engine tests.test_criteria_regressions tests.test_profiles tests.test_command_tester tests.test_gui_regressions -v
   ```
- 
+
+### 7. Agents規範(嚴禁修改或刪除)
+* 進行程式碼或檔案結構(資料夾結構)生成時，以 Powershell 執行腳本方式提供，若程式碼超過300行，為避免格式錯誤，直接生成 .ps1 檔案。
+* 若有多個檔案須建立，每個腳本以建立一個檔案為目標。
 
 ## 目前狀態與待辦事項
 * **已完成**：`app/` 模組整合（`paths.py`、`core/visa/`、`gui/locales/languages/` 與 `Languages_List.json`）、共用 `format_criteria()` 與 `ensure_unique_step_ids()`、ANSI 著色程式碼清理、`CommandTesterDialog`（含 `readback` 檢查）、`NewProfileDialog`（含 `+` 按鈕與下拉展開即時重掃）、`LogTemplateDialog`、步驟級 Criteria、四語系自動重啟與 `build_exe.ps1`。
