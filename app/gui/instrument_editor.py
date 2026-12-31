@@ -21,8 +21,8 @@ from app.core.instrument_driver import load_profile
 from app.core.sequence_engine import resolve_profile_path
 from app.gui.command_tester import CommandTesterDialog
 from app.gui.locales.i18n import tr
-from app.gui.locales.i18n import tr
 from app.gui.profile_dialog import NewProfileDialog
+from app.gui.profile_verifier import ProfileVerifierDialog
 
 
 class DiscoveryWorker(QThread):
@@ -125,6 +125,9 @@ class InstrumentEditor(QWidget):
         # layout.addWidget(self.command_button)
         self.clear_button.clicked.connect(self.clear_binding)
         row.addWidget(self.clear_button)
+        self.verify_button = QPushButton(tr('btn.verify_profile_commands', 'Verify Profile Commands...'))
+        self.verify_button.clicked.connect(self.open_profile_verifier)
+        layout.addWidget(self.verify_button)
         self.profile.currentIndexChanged.connect(self.show_profile)
         layout.addStretch()
         
@@ -136,6 +139,30 @@ class InstrumentEditor(QWidget):
         idx = self.profile.findData(str(dlg.created_path.resolve()))
         if idx >= 0:
             self.profile.setCurrentIndex(idx)
+
+    def open_profile_verifier(self):
+        owner = self.window()
+        if getattr(owner, 'worker', None) and owner.worker.isRunning():
+            QMessageBox.warning(self, 'Busy', 'Stop the running sequence before verifying commands.')
+            return
+        if getattr(owner, 'manual', None) and owner.manual.isRunning():
+            QMessageBox.warning(self, 'Busy', 'Disconnect Manual Control before verifying commands.')
+            return
+        profile_path = self.profile.currentData()
+        if not profile_path:
+            QMessageBox.warning(self, 'Profile required', 'Select an instrument Profile first.')
+            return
+        visa_addr = self.address.text().strip()
+        if not visa_addr:
+            QMessageBox.warning(
+                self,
+                tr('title.visa_required', 'VISA Address Required'),
+                tr('msg.scan_first', 'Please click "Scan & Select Instrument" first.'),
+            )
+            return
+        dlg = ProfileVerifierDialog(Path(profile_path), visa_addr, self)
+        dlg.profile_saved.connect(lambda _p: self.refresh_profiles())
+        dlg.exec()
 
     def open_command_tester(self):
         owner = self.window()

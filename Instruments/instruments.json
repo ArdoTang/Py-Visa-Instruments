@@ -9,14 +9,14 @@
     "serial": "TW00033651",
     "address": "USB0::0x164E::0x0DAD::TW00033651::INSTR"
   },
-  "示波器": {
-    "profile": "Instruments/drivers/Keysight_DSOS054A.json",
-    "serial": "",
-    "address": ""
-  },
   "IT6432": {
     "profile": "Instruments/drivers/ITECH_IT6432.json",
     "serial": "",
     "address": ""
+  },
+  "KeysightDSOS054A": {
+    "profile": "Instruments/drivers/Keysight_DSOS054A.json",
+    "serial": "MY58150104",
+    "address": "USB0::0x2A8D::0x904A::MY58150104::INSTR"
   }
 }

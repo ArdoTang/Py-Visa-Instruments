@@ -9,3 +9,5 @@ log/
 Scripts/*/log/
 Scripts/_manual_log/
 repo_bundle*.txt
+
+PyVisaInstrument-context.md

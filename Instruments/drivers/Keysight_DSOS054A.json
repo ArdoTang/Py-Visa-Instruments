@@ -69,9 +69,6 @@
     "set_channel_input_dc_1m": {
       "command": ":CHANnel{channel}:INPut DC"
     },
-    "set_channel_input_dc_50": {
-      "command": ":CHANnel{channel}:INPut DC50"
-    },
     "set_channel_input_ac_1m": {
       "command": ":CHANnel{channel}:INPut AC"
     },
@@ -84,42 +81,15 @@
     "set_channel_bwlimit_200m": {
       "command": ":CHANnel{channel}:BWLimit 200e6"
     },
-    "set_channel_scale": {
-      "command": ":CHANnel{channel}:SCALe {value}",
-      "value": {
-        "minimum": 0.001,
-        "maximum": 10.0,
-        "unit": "V/div"
-      },
-      "readback": "get_channel_scale"
-    },
     "get_channel_scale": {
       "query": ":CHANnel{channel}:SCALe?",
       "response": "float",
       "unit": "V/div"
     },
-    "set_channel_range": {
-      "command": ":CHANnel{channel}:RANGe {value}",
-      "value": {
-        "minimum": 0.008,
-        "maximum": 80.0,
-        "unit": "V"
-      },
-      "readback": "get_channel_range"
-    },
     "get_channel_range": {
       "query": ":CHANnel{channel}:RANGe?",
       "response": "float",
       "unit": "V"
-    },
-    "set_channel_offset": {
-      "command": ":CHANnel{channel}:OFFSet {value}",
-      "value": {
-        "minimum": -100.0,
-        "maximum": 100.0,
-        "unit": "V"
-      },
-      "readback": "get_channel_offset"
     },
     "get_channel_offset": {
       "query": ":CHANnel{channel}:OFFSet?",
@@ -166,26 +136,18 @@
     "trigger_level_fifty": {
       "command": ":TRIGger:LEVel:FIFTy"
     },
-    "force_trigger": {
-      "command": ":TRIGger:FORCe"
-    },
-    "get_pder": {
-      "query": ":PDER?",
-      "response": "bool_01",
-      "unit": ""
-    },
     "get_system_error": {
       "query": ":SYSTem:ERRor?",
       "response": "str",
       "unit": ""
     },
     "measure_frequency": {
-      "query": ":MEASure:FREQuency? CHANnel{channel}",
+      "query": ":MEASure:FREQuency? CHANnel{channel},RISing",
       "response": "float",
       "unit": "Hz"
     },
     "measure_period": {
-      "query": ":MEASure:PERiod? CHANnel{channel}",
+      "query": ":MEASure:PERiod? CHANnel{channel},RISing",
       "response": "float",
       "unit": "s"
     },
@@ -219,26 +181,6 @@
       "response": "float",
       "unit": "V"
     },
-    "measure_vaverage": {
-      "query": ":MEASure:VAVerage? DISPlay,CHANnel{channel}",
-      "response": "float",
-      "unit": "V"
-    },
-    "measure_vrms_dc": {
-      "query": ":MEASure:VRMS? DISPlay,DC,CHANnel{channel},VOLT",
-      "response": "float",
-      "unit": "V"
-    },
-    "measure_vrms_ac": {
-      "query": ":MEASure:VRMS? DISPlay,AC,CHANnel{channel},VOLT",
-      "response": "float",
-      "unit": "V"
-    },
-    "measure_duty_cycle": {
-      "query": ":MEASure:DUTYcycle? CHANnel{channel}",
-      "response": "float",
-      "unit": "%"
-    },
     "measure_pwidth": {
       "query": ":MEASure:PWIDth? CHANnel{channel}",
       "response": "float",
@@ -258,22 +200,7 @@
       "query": ":MEASure:FALLtime? CHANnel{channel}",
       "response": "float",
       "unit": "s"
-    },
-    "measure_overshoot": {
-      "query": ":MEASure:OVERshoot? CHANnel{channel}",
-      "response": "float",
-      "unit": "%"
-    },
-    "measure_preshoot": {
-      "query": ":MEASure:PREShoot? CHANnel{channel}",
-      "response": "float",
-      "unit": "%"
-    },
-    "measure_undershoot": {
-      "query": ":MEASure:UNDershoot? CHANnel{channel}",
-      "response": "float",
-      "unit": "%"
     }
   },
-  "verification_status": "UNVERIFIED - review SCPI against manual and hardware before output"
+  "verification_status": "VERIFIED SUBSET - generated from live profile check"
 }
