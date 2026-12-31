@@ -1,6 +1,6 @@
 # Instrument Automation Studio
 
-一套以 Python 3.12、PySide6 與 PyVISA 打造的儀器自動化控制與測試系統。透過 JSON 格式的 SCPI Profile 驅動桌面儀器，提供視覺化測試序列編輯、量測上下限（Criteria）判定、多語系介面、SCPI Profile 建立／單條實測／整份指令可用性驗證工具，以及上電安全確認與例外逆序關電機制。
+一套以 Python 3.12、PySide6 與 PyVISA 打造的儀器自動化控制與測試系統。透過 JSON 格式的 SCPI Profile 驅動桌面儀器，提供視覺化測試序列編輯、量測上下限（Criteria）判定、四語系介面、SCPI Profile 建立／單條實測／整份指令可用性驗證工具、零 PySide6 依賴的無介面執行入口 `cli_run.py`，以及上電安全確認與例外逆序關電機制。
 
 ---
 
@@ -12,14 +12,20 @@ python main.py
 ```
 啟動後會自動記住並載入上一次開啟的 `script_settings.json`；若無紀錄或檔案已移動，則停在空白草稿狀態，可直接從 `File -> Open Script` 或 `File -> New Script` 開始。
 
-### 2. 執行離線回歸測試
-不需要連接實體儀器，即可驗證 Criteria 判定、SCPI Profile 範圍防護、逆序關電順序、CSV 輸出格式、指令測試與驗證視窗、四語系字典一致性與 GUI 防呆邏輯：
+### 2. 無介面執行測試序列（`cli_run.py`）
+不載入 `PySide6`，複用 `app.core.sequence_engine.execute()` 與 `app.gui.log_formatter.display()`，支援按下 `Ctrl+C`（`SIGINT`）觸發安全停止與逆序關電：
 ```powershell
-python -m unittest tests.test_core_engine tests.test_criteria_regressions tests.test_profiles tests.test_command_tester tests.test_profile_verifier tests.test_gui_regressions -v
+python cli_run.py Scripts/TestScript/script_settings.json --sn SN001 --confirm
 ```
-> **備註**：`Instruments/drivers/Keysight_DSOS054A.json` 目前已改為實機驗證後的精簡集合（`VERIFIED SUBSET`），其中 `set_channel_scale` 已移除且 `measure_frequency` / `measure_period` 帶有 `,RISing`，因此 `tests/test_profiles.py` 內仍針對舊版完整 Profile 寫死的斷言會反映這項差異。
+可加上 `--detail` 輸出完整 JSON 事件內容，或以 `--app-root` 指定包含 `Instruments/instruments.json` 的根目錄。
 
-### 3. 打包 Windows 執行檔（`.exe`）
+### 3. 執行離線回歸測試
+不需要連接實體儀器，共涵蓋 8 個測試模組、27 項離線測試（Criteria 判定、SCPI Profile 範圍防護、逆序關電順序、CSV 輸出格式、指令測試與驗證視窗、Profile 建立骨架、無介面 CLI 入口、四語系字典一致性與 GUI 防呆邏輯）：
+```powershell
+python -m unittest tests.test_core_engine tests.test_criteria_regressions tests.test_profiles tests.test_command_tester tests.test_profile_verifier tests.test_profile_dialog tests.test_cli_run tests.test_gui_regressions -v
+```
+
+### 4. 打包 Windows 執行檔（`.exe`）
 ```powershell
 # 預設打包（--onedir --windowed，自動複製 Instruments/ 與 Scripts/ 並排除 log/ 與 PDF 手冊）
 .\build_exe.ps1
@@ -37,7 +43,7 @@ python -m unittest tests.test_core_engine tests.test_criteria_regressions tests.
 | :--- | :--- | :--- | :--- | :--- |
 | ITECH IT6412 | 雙通道直流電源供應器 | `[1, 2]` | `timeout_ms: 5000`，`set_current` 範圍 `0.002 ~ 5.05 A` | `Instruments/drivers/ITECH_IT6412.json` |
 | ITECH IT6432 | 單通道雙極性電源／電池模擬器 | `[1]`（指令無通道後綴） | `timeout_ms: 10000`，`set_current` 範圍 `0.002 ~ 5.05 A` | `Instruments/drivers/ITECH_IT6432.json` |
-| Keysight DSOS054A | 4 通道示波器 | `[1, 2, 3, 4]` | `timeout_ms: 10000`，目前為實機驗證精簡版（`VERIFIED SUBSET`） | `Instruments/drivers/Keysight_DSOS054A.json` |
+| Keysight DSOS054A | 4 通道示波器 | `[1, 2, 3, 4]` | `timeout_ms: 10000`，實機驗證精簡版（`VERIFIED SUBSET`） | `Instruments/drivers/Keysight_DSOS054A.json` |
 | Picotest M3500A | 6.5 位數數位電表 | `[]` | `timeout_ms: 15000`（配合開路 4 線式電阻量測） | `Instruments/drivers/Picotest_M3500A.json` |
 
 > **備註**：`app/core/visa/instrument_discovery.py` 目前掃描結尾為 `::INSTR` 的 VISA 資源（送出唯讀 `*IDN?`），不包含 LAN SOCKET 自動探索。
@@ -68,7 +74,7 @@ PyVisaInstrument/
 │       ├── command_tester.py            # 單條 SCPI 實測與寫入 Profile 對話框
 │       ├── criteria_editor.py           # 單步 Criteria 設定對話框
 │       ├── instrument_editor.py         # 儀器角色綁定、VISA 掃描選台與驗證入口
-│       ├── log_formatter.py             # 執行紀錄單行可讀格式轉換
+│       ├── log_formatter.py             # 執行紀錄單行可讀格式轉換（零 Qt 依賴）
 │       ├── log_template_dialog.py       # CSV 報表欄位增刪與排序對話框
 │       ├── main_window.py               # PySide6 主視窗（File / Paths / Language）
 │       ├── manual_worker.py             # 手動控制背景執行緒佇列
@@ -82,8 +88,9 @@ PyVisaInstrument/
 │   └── TestScript/
 │       ├── script_settings.json         # 單檔腳本設定（schema_version: 2）
 │       └── log/                         # 該 Script 專屬 Log 目錄（不建 SN 子資料夾）
-├── tests/                               # 離線單元與 GUI 回歸測試
+├── tests/                               # 離線單元與 GUI 回歸測試（8 個模組、27 項測試）
 ├── build_exe.ps1                        # PyInstaller 一鍵打包腳本
+├── cli_run.py                           # 無介面序列執行入口（零 PySide6 依賴）
 ├── InstrumentAutomationStudio.spec
 ├── main.py                              # GUI 啟動入口
 ├── pyproject.toml
@@ -126,6 +133,6 @@ PyVisaInstrument/
 ## 硬體操作安全說明
 
 * **掃描不等於安全關閉**：`Scan & Select Instrument` 僅送出唯讀 `*IDN?`，不會確認輸出處於 `OFF` 狀態。
-* **上電前確認**：啟動序列或手動開啟輸出前皆會要求操作者確認接線、極性與限流設定；手動 `Output ON` 前會先回讀 `get_output_state`，確認為 `OFF` 才送出開啟指令。
-* **例外逆序關電**：所有開啟的電源通道皆會被追蹤記錄；無論正常結束、按下 `Stop` 或通訊中斷，系統都會依開啟的相反順序送出 `output_off` 並回讀驗證。
-* **Profile 範圍防護**：SCPI 指令範本禁止換行、分號與未知佔位符，寫入數值必須落在 Profile 定義的上下限內；新建的 Profile 預設標記為 `READ ONLY / UNVERIFIED`，實測前請先核對原廠手冊。
+* **上電前確認**：啟動序列、執行 `cli_run.py --confirm` 或手動開啟輸出前皆會要求確認接線、極性與限流設定；手動 `Output ON` 前會先回讀 `get_output_state`，確認為 `OFF` 才送出開啟指令。
+* **例外逆序關電**：所有開啟的電源通道皆會被追蹤記錄；無論正常結束、按下 `Stop`、送出 `SIGINT` 或通訊中斷，系統都會依開啟的相反順序送出 `output_off` 並回讀驗證。
+* **Profile 範圍防護**：SCPI 指令範本禁止換行、分號與未知佔位符，寫入數值必須落在 Profile 定義的上下限內；新建的 Profile 預設標記為 `READ ONLY / UNVERIFIED`（預設 `set_current` 下限 `0.002 A`），實測前請先核對原廠手冊。

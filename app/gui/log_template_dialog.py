@@ -1,4 +1,5 @@
-﻿"""Dialog to edit log_template.columns stored in script_settings.json."""
+"""Dialog to edit log_template.columns stored in script_settings.json."""
+from app.gui.locales.i18n import tr
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -16,7 +17,7 @@ AVAILABLE_COLUMNS = ['SN', 'Step', 'Item', 'Value', 'Unit', 'Criteria', 'Result'
 class LogTemplateDialog(QDialog):
     def __init__(self, columns: list[str], parent=None):
         super().__init__(parent)
-        self.setWindowTitle('Edit Log Columns')
+        self.setWindowTitle(tr('title.edit_log_columns', 'Edit Log Columns'))
         self.resize(380, 360)
 
         layout = QVBoxLayout(self)
@@ -26,10 +27,10 @@ class LogTemplateDialog(QDialog):
 
         bar = QHBoxLayout()
         for label, fn in [
-            ('Add', self.add_column),
-            ('Remove', self.remove_column),
-            ('Up', lambda: self.move_column(-1)),
-            ('Down', lambda: self.move_column(1)),
+            (tr('btn.add', 'Add'), self.add_column),
+            (tr('btn.remove', 'Remove'), self.remove_column),
+            (tr('btn.up', 'Up'), lambda: self.move_column(-1)),
+            (tr('btn.down', 'Down'), lambda: self.move_column(1)),
         ]:
             btn = QPushButton(label)
             btn.clicked.connect(fn)

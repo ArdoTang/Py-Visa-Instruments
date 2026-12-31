@@ -122,7 +122,6 @@ class InstrumentEditor(QWidget):
         self.clear_button = QPushButton(tr('btn.clear_binding', 'Clear Binding'))
         self.command_button = QPushButton(tr('btn.test_save_command', 'Test && Save Command...'))
         self.command_button.clicked.connect(self.open_command_tester)
-        # layout.addWidget(self.command_button)
         self.clear_button.clicked.connect(self.clear_binding)
         row.addWidget(self.clear_button)
         self.verify_button = QPushButton(tr('btn.verify_profile_commands', 'Verify Profile Commands...'))

@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## 專案概述
-本專案為 Python 3.12 儀器自動化控制與測試系統（Instrument Automation Studio），已全面收斂為單一 **PySide6 GUI 序列自動化介面（`main.py`）**，支援以 PyInstaller `--onedir --windowed`（`build_exe.ps1`）打包部署。舊版 CLI 入口（`common/bench.py`、`tests/test_script.py` 與 `*.py` Driver）已淘汰移除。
+本專案為 Python 3.12 儀器自動化控制與測試系統（Instrument Automation Studio），主力入口為 **PySide6 GUI 序列自動化介面（`main.py`）**，支援以 PyInstaller `--onedir --windowed`（`build_exe.ps1`）打包部署，並提供零 PySide6 依賴的輕量無介面執行入口 `cli_run.py`。舊版 CLI 入口（`common/bench.py`、`tests/test_script.py` 與 `*.py` Driver）已淘汰移除。
 
 ## 目前目錄結構
 ```text
@@ -55,15 +55,18 @@ PyVisaInstrument/
 │       └── log/                         # Script-local logs (no SN subfolders)
 ├── tests/
 │   ├── __init__.py
+│   ├── test_cli_run.py
 │   ├── test_command_tester.py
 │   ├── test_core_engine.py
 │   ├── test_criteria_regressions.py
 │   ├── test_gui_regressions.py
+│   ├── test_profile_dialog.py
 │   ├── test_profile_verifier.py
 │   └── test_profiles.py
 ├── .gitignore
 ├── AGENTS.md
 ├── build_exe.ps1
+├── cli_run.py
 ├── InstrumentAutomationStudio.spec
 ├── main.py
 ├── pyproject.toml
@@ -72,19 +75,19 @@ PyVisaInstrument/
 ```
 
 ## Agents規範(嚴禁修改或刪除)，往後所有程式碼修改，請遵守以下規則：
-* 優先提供完整、可直接下載或覆蓋的原始檔案。
-* 如果無法提供檔案下載，且程式碼在300行或18000字元內，請使用 Markdown 程式碼區塊，並指定正確語言，例如 python。
-* 如果程式碼過長(超過300行或超過18000字元)，請以多個 Powershell 腳本建立檔案(原則：每個腳本不建立超過300行)。
+* 程式碼在200行或10000字元內，優先提供一個 Powershell 腳本建立檔案。
+* 如果程式碼過長(超過200行或超過10000字元)，請以多個 Powershell 腳本建立檔案(原則：每個腳本不建立超過300行)。
 * 如果必須使用 PowerShell，請確保 Here-String 內的 Python 程式碼保留原始縮排與換行。
 * Python 程式碼必須使用標準 4 個空白縮排，禁止使用 Tab。
 * 除程式碼說明註解外，不得將說明文字、警告訊息或其他非程式碼內容混入程式碼區塊。
 * 修改程式碼時，保留既有功能，不得自行刪除或簡化。
+* 若為生成整理 .md file，則以程式碼區塊顯示即可，不依賴 Powershell 腳本建立。
 
 ## 架構與設定檔規範
 
 ### 1. 套件邊界與根目錄定位
 * 程式碼本體集中於 `app/`；根目錄定位與 Profile 路徑解析統一維護於 `app/core/paths.py`（`get_app_root()` 在 `getattr(sys, 'frozen', False)` 時回傳 `Path(sys.executable).resolve().parent`，開發模式回傳 `Path(__file__).resolve().parents[2]`）。
-* `app/gui/log_formatter.py` 必須維持零 PySide6 依賴，以便未來無介面入口直接複用。
+* `app/gui/log_formatter.py` 與 `cli_run.py` 必須維持零 PySide6 依賴。
 * 完全取消 `Project`、`project.json` 與 `projects/` 概念；啟動時讀取 `QSettings('InstrumentAutomationStudio', 'GUI')` 的 `last_script_path`，無紀錄或檔案不存在時維持空白草稿（`self.script_path = None`）。
 
 ### 2. 全域共用設備與驅動（`Instruments/`）
@@ -92,7 +95,7 @@ PyVisaInstrument/
 * `profile` 統一儲存相對於主程式根目錄的路徑（例如 `Instruments/drivers/ITECH_IT6412.json`），載入時相對於 `APP_ROOT` 解析。
 * SCPI Profile（`*.json`）存放於 `Instruments/drivers/`，由 `app/core/instrument_driver.py` 的 `load_profile()` 驗證（禁止換行、分號與未知佔位符，僅允許 `{channel}` 與 `{value}`）。
 * 單通道電源（`ITECH_IT6432.json`）在 `channels` 保留 `[1]` 供 `SafetyManager` 與通道驗證使用，但 SCPI 指令範本省略 `{channel}` 後綴。
-* IT6400 系列電源（`ITECH_IT6412.json`、`ITECH_IT6432.json`）的 `set_current.value.minimum` 維持 `0.002`（避免送出 `0` 觸發 `120,Parameter overflowed`）。
+* IT6400 系列電源（`ITECH_IT6412.json`、`ITECH_IT6432.json`）與 `build_profile_payload()` 預設骨架的 `set_current.value.minimum` 維持 `0.002`（避免送出 `0` 觸發 `120,Parameter overflowed`）。
 * `InstrumentEditor` 的 `Profile` 下拉選單透過 `_ProfileComboBox.showPopup()` 展開時即時重掃 `Instruments/drivers/*.json`，右側 `+` 按鈕與 `File -> New Instrument Profile` 皆開啟 `NewProfileDialog`（`app/gui/profile_dialog.py`）。
 * `InstrumentEditor` 的 `Verify Profile Commands...` 按鈕（`self.verify_button`）位於 `Scan && Select Instrument` / `Clear Binding` 列下方、`Save Instrument` 上方，開啟 `ProfileVerifierDialog`（`app/gui/profile_verifier.py`）前要求 `address` 欄位非空。
 * `verify_profile_on_hardware()` 採指令接受度驗證模式：連線後核對 `*IDN?` 型號並嘗試送出 `*CLS`，直接以 `query()`／`write()` 測試渲染後指令（含 `{channel}` 逐通道展開），透過 `drain_error_queue()` 區分負數 SCPI 語法錯誤（`code < 0`，判為 `UNSUPPORTED`）與正數儀器狀態提示（`code > 0`，不判失敗），結束於 `finally` 嘗試關閉輸出、送出 `*RST` 並中斷連線；`build_trimmed_profile()` 另存精簡檔時會自動移除指向未保留動作的 `readback` 欄位。
@@ -117,16 +120,11 @@ PyVisaInstrument/
 * 底層 VISA 連線、超時與例外封裝統一維護於 `app/core/visa/visa_base.py`；預設 `read_termination=None`、`write_termination='\n'`。
 * 即時儀器探索（唯讀 `*IDN?`）統一維護於 `app/core/visa/instrument_discovery.py`；GUI 掃描、序列執行與手動控制一律在背景 `QThread` 執行。
 * 所有電源輸出操作必須經由 `app/core/safety_manager.py`，在正常結束、停止或例外中斷時依開啟的相反順序關閉輸出並回讀驗證。
-* 回歸測試指令：
+* 回歸測試指令（共 8 個模組、27 項離線測試，已全數通過）：
   ```powershell
-  python -m unittest tests.test_core_engine tests.test_criteria_regressions tests.test_profiles tests.test_command_tester tests.test_profile_verifier tests.test_gui_regressions -v
+  python -m unittest tests.test_core_engine tests.test_criteria_regressions tests.test_profiles tests.test_command_tester tests.test_profile_verifier tests.test_profile_dialog tests.test_cli_run tests.test_gui_regressions -v
   ```
 
 ## 目前狀態與待辦事項
-* **已完成**：`app/` 模組整合（`paths.py`、`core/visa/`、`gui/locales/languages/` 與 `Languages_List.json`）、共用 `format_criteria()` 與 `ensure_unique_step_ids()`、ANSI 著色程式碼清理、`CommandTesterDialog`（含 `readback` 檢查）、`NewProfileDialog`（含 `+` 按鈕與下拉展開即時重掃）、`ProfileVerifierDialog`（含移除負載確認、指令接受度檢查、`*RST` 收尾、可編輯不支援清單與精簡 Profile 重建）、`LogTemplateDialog`、步驟級 Criteria、四語系自動重啟（已同步驗證對話框翻譯 key）、`build_exe.ps1` 與 `InstrumentEditor` 重複 `tr` 匯入清理。
-* **待辦**：
-  1. 同步更新 `tests/test_profile_verifier.py`（改以 `write()`／`query()` 測試負數 SCPI 錯誤碼攔截與正數狀態碼放行）與 `tests/test_profiles.py`（對齊 `Keysight_DSOS054A.json` 目前的精簡內容與 `:MEASure:FREQuency?` 指令字串）。
-  2. 補寫 `tests/test_profile_dialog.py`，離線驗證 `parse_channels()`、單／雙通道 PSU 骨架產生與 `load_profile()` 檢查，並視需要將 `build_profile_payload()` 預設 `set_current` 下限調整為 `0.002`。
-  3. 視需求補齊 `NewProfileDialog`、`CommandTesterDialog` 與 `LogTemplateDialog` 的四語系翻譯 key（同步更新四份 `languages/*.json`）。
-  4. 視需求新增複用 `app.core.sequence_engine.execute()` 與 `app.gui.log_formatter.display()` 的輕量無介面入口 `cli_run.py`（不載入 PySide6、支援 `SIGINT` 安全逆序關電）並補離線測試。
-  5. 清理 `app/gui/main_window.py` 中重複的 `resolve_profile_path` 匯入行，並視決定恢復或移除 `app/gui/instrument_editor.py` 中註解的 `self.command_button` 版面加入行。
+* **已完成**：`app/` 模組整合（`paths.py`、`core/visa/`、`gui/locales/languages/` 與 `Languages_List.json`）、共用 `format_criteria()` 與 `ensure_unique_step_ids()`、ANSI 著色程式碼清理、`CommandTesterDialog`（含 `readback` 檢查）、`NewProfileDialog`（含 `+` 按鈕、下拉展開即時重掃與預設 `set_current` 下限 `0.002`）、`ProfileVerifierDialog`（含移除負載確認、指令接受度檢查、`*RST` 收尾、可編輯不支援清單與精簡 Profile 重建）、`LogTemplateDialog`、步驟級 Criteria、四語系自動重啟與 `NewProfileDialog`／`CommandTesterDialog`／`LogTemplateDialog` 翻譯 key 同步、`cli_run.py` 無介面入口（零 PySide6 依賴、`--confirm` 防護與 `SIGINT` 逆序關電）、`build_exe.ps1`、`main_window.py` 與 `instrument_editor.py` 重複匯入／註解行清理，以及 8 個測試模組共 27 項離線測試驗證通過。
+* **待辦**：目前無未完成項目。

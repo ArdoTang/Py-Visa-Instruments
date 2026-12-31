@@ -106,6 +106,8 @@ class ProfileOfflineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             inst.perform('measure_vpp', channel=5)
         with self.assertRaises(ValueError):
+            inst.perform('set_timebase_scale', value=100.0)
+        with self.assertRaises(UnsupportedAction):
             inst.perform('set_channel_scale', channel=1, value=20.0)
         with self.assertRaises(UnsupportedAction):
             inst.perform('nonexistent_action')
@@ -121,7 +123,7 @@ class ProfileOfflineTests(unittest.TestCase):
         with patch.object(scope_inst, 'query', side_effect=fake_query):
             freq = scope_inst.perform('measure_frequency', channel=2)
         self.assertTrue(math.isclose(freq, 32768.5))
-        self.assertEqual(sent, [':MEASure:FREQuency? CHANnel2'])
+        self.assertEqual(sent, [':MEASure:FREQuency? CHANnel2,RISing'])
 
         with patch.object(scope_inst, 'query', return_value='9.99999E+37'):
             with self.assertRaises(ValueError):

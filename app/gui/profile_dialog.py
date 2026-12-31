@@ -16,9 +16,11 @@ from PySide6.QtWidgets import (
 )
 
 from app.core.instrument_driver import load_profile
+from app.gui.locales.i18n import tr
 
 SAFE_PART_RE = re.compile(r'^[A-Za-z0-9]+$')
 DEVICE_TYPES = ('power_supply', 'dmm', 'oscilloscope', 'electronic_load', 'other')
+
 
 def parse_channels(raw: str) -> list[int]:
     text = raw.strip()
@@ -35,6 +37,7 @@ def parse_channels(raw: str) -> list[int]:
         if ch not in result:
             result.append(ch)
     return result
+
 
 def build_profile_payload(
     vendor: str,
@@ -63,7 +66,7 @@ def build_profile_payload(
             },
             'set_current': {
                 'command': f'CURR{ch_suffix} {{value}}',
-                'value': {'minimum': 0, 'maximum': 5, 'unit': 'A'},
+                'value': {'minimum': 0.002, 'maximum': 5, 'unit': 'A'},
                 'readback': 'get_current_setting',
             },
             'get_current_setting': {
@@ -110,48 +113,49 @@ def build_profile_payload(
         'verification_status': 'READ ONLY / UNVERIFIED - review SCPI against manual before output',
     }
 
+
 class NewProfileDialog(QDialog):
     def __init__(self, drivers_dir: Path, parent=None):
         super().__init__(parent)
         self.drivers_dir = Path(drivers_dir).resolve()
         self.created_path: Path | None = None
-        self.setWindowTitle('New Instrument Profile')
+        self.setWindowTitle(tr('title.new_profile', 'New Instrument Profile'))
         self.resize(440, 290)
 
         form = QFormLayout(self)
         self.vendor = QLineEdit()
         self.vendor.setPlaceholderText('e.g. ITECH, Keysight, Chroma')
-        form.addRow('Vendor', self.vendor)
+        form.addRow(tr('label.vendor', 'Vendor'), self.vendor)
 
         self.model = QLineEdit()
         self.model.setPlaceholderText('e.g. IT6412, DSOS054A')
-        form.addRow('Model', self.model)
+        form.addRow(tr('label.model', 'Model'), self.model)
 
         self.device_type = QComboBox()
         self.device_type.addItems(DEVICE_TYPES)
-        form.addRow('Type', self.device_type)
+        form.addRow(tr('label.device_type', 'Type'), self.device_type)
 
         self.channels = QLineEdit('1')
         self.channels.setPlaceholderText('Comma-separated, e.g. 1, 2 (blank for none)')
-        form.addRow('Channels', self.channels)
+        form.addRow(tr('label.channels', 'Channels'), self.channels)
 
         self.timeout_ms = QSpinBox()
         self.timeout_ms.setRange(100, 60000)
         self.timeout_ms.setSingleStep(500)
         self.timeout_ms.setValue(5000)
-        form.addRow('Timeout (ms)', self.timeout_ms)
+        form.addRow(tr('label.timeout_ms', 'Timeout (ms)'), self.timeout_ms)
 
         self.write_term = QComboBox()
         self.write_term.addItem('LF', chr(10))
         self.write_term.addItem('CRLF', chr(13) + chr(10))
-        form.addRow('Write Termination', self.write_term)
+        form.addRow(tr('label.write_termination', 'Write Termination'), self.write_term)
 
-        self.psu_skeleton = QCheckBox('Include default SCPI PSU skeleton (0..9 V, 0..5 A)')
+        self.psu_skeleton = QCheckBox(tr('label.psu_skeleton', 'Include default SCPI PSU skeleton (0..9 V, 0.002..5 A)'))
         self.psu_skeleton.setChecked(True)
         form.addRow(self.psu_skeleton)
 
         self.preview = QLabel('Output: (enter Vendor and Model)')
-        form.addRow('File', self.preview)
+        form.addRow(tr('label.file', 'File'), self.preview)
 
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel

@@ -1,4 +1,4 @@
-﻿"""Standalone dialog to test a single SCPI template and save it into a Driver Profile JSON."""
+"""Standalone dialog to test a single SCPI template and save it into a Driver Profile JSON."""
 import json
 import math
 import re
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.core.instrument_driver import load_profile
+from app.gui.locales.i18n import tr
 
 ACTION_NAME_RE = re.compile(r'^[a-z][a-z0-9_]*$')
 TOKEN_RE = re.compile(r'{([^{}]+)}')
@@ -124,7 +125,7 @@ class CommandTesterDialog(QDialog):
         self.worker: ScpiTestWorker | None = None
         self.tested_signature: tuple[str, str] | None = None
 
-        self.setWindowTitle(f'Test & Save Command | {self.profile_path.name}')
+        self.setWindowTitle(tr('title.test_save_command', 'Test & Save Command | {name}', name=self.profile_path.name))
         self.resize(620, 480)
 
         outer = QVBoxLayout(self)
@@ -140,46 +141,46 @@ class CommandTesterDialog(QDialog):
 
         self.action_name = QLineEdit()
         self.action_name.setPlaceholderText('e.g. measure_power or set_ovp')
-        form.addRow('Action Name', self.action_name)
+        form.addRow(tr('label.action_name', 'Action Name'), self.action_name)
 
         self.mode = QComboBox()
         self.mode.addItem('Query (read response)', 'query')
         self.mode.addItem('Command (write only)', 'command')
-        form.addRow('Mode', self.mode)
+        form.addRow(tr('label.mode', 'Mode'), self.mode)
 
         self.template = QLineEdit()
         self.template.setPlaceholderText('e.g. MEAS:POW{channel}? or VOLT{channel} {value}')
-        form.addRow('SCPI Template', self.template)
+        form.addRow(tr('label.scpi_template', 'SCPI Template'), self.template)
 
         self.test_channel = QLineEdit()
         channels = self.profile.get('channels', [])
         if channels:
             self.test_channel.setText(str(channels[0]))
-        form.addRow('Test Channel', self.test_channel)
+        form.addRow(tr('label.test_channel', 'Test Channel'), self.test_channel)
 
         self.test_value = QLineEdit()
         self.test_value.setPlaceholderText('Used only when {value} is in template')
-        form.addRow('Test Value', self.test_value)
+        form.addRow(tr('label.test_value', 'Test Value'), self.test_value)
 
         self.response_type = QComboBox()
         self.response_type.addItems(['float', 'str', 'bool_01'])
-        form.addRow('Response Type', self.response_type)
+        form.addRow(tr('label.response_type', 'Response Type'), self.response_type)
 
         self.unit = QLineEdit()
         self.unit.setPlaceholderText('e.g. V, A, W, Hz (required for measure_*)')
-        form.addRow('Unit', self.unit)
+        form.addRow(tr('col.unit', 'Unit'), self.unit)
 
         self.min_value = QLineEdit()
         self.min_value.setPlaceholderText('Required when {value} is in template')
-        form.addRow('Min Value', self.min_value)
+        form.addRow(tr('label.min_value', 'Min Value'), self.min_value)
 
         self.max_value = QLineEdit()
         self.max_value.setPlaceholderText('Required when {value} is in template')
-        form.addRow('Max Value', self.max_value)
+        form.addRow(tr('label.max_value', 'Max Value'), self.max_value)
 
         self.readback = QLineEdit()
         self.readback.setPlaceholderText('Optional existing query action name')
-        form.addRow('Readback Action', self.readback)
+        form.addRow(tr('label.readback_action', 'Readback Action'), self.readback)
 
         self.output = QTextEdit()
         self.output.setReadOnly(True)
@@ -188,16 +189,16 @@ class CommandTesterDialog(QDialog):
 
         buttons = QHBoxLayout()
         outer.addLayout(buttons)
-        self.test_btn = QPushButton('Test Command')
+        self.test_btn = QPushButton(tr('btn.test_command', 'Test Command'))
         self.test_btn.clicked.connect(self.run_test)
         buttons.addWidget(self.test_btn)
 
-        self.save_btn = QPushButton('Save Command')
+        self.save_btn = QPushButton(tr('btn.save_command', 'Save Command'))
         self.save_btn.setEnabled(False)
         self.save_btn.clicked.connect(self.save_command)
         buttons.addWidget(self.save_btn)
 
-        close_btn = QPushButton('Close')
+        close_btn = QPushButton(tr('btn.close', 'Close'))
         close_btn.clicked.connect(self.close)
         buttons.addWidget(close_btn)
 

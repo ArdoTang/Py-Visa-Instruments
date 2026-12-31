@@ -5,13 +5,12 @@ from app.gui.profile_verifier import build_trimmed_profile, verify_profile_on_ha
 
 
 class _FakeInstrument:
-    def __init__(self, idn: str, err_map: dict | None = None):
+    def __init__(self, idn: str, err_map: dict[str, str] | None = None):
         self.idn = idn
         self.err_map = err_map or {}
         self._inst = object()
-        self._last_cmd = ''
-        self._pending_err = list()
-        self.sent = list()
+        self._pending_err: list[str] = list()
+        self.sent: list[str] = list()
         self.closed = False
 
     def connect(self):
@@ -19,7 +18,6 @@ class _FakeInstrument:
 
     def write(self, cmd: str):
         self.sent.append(cmd)
-        self._last_cmd = cmd
         if cmd in self.err_map:
             self._pending_err.append(self.err_map[cmd])
 
@@ -32,17 +30,6 @@ class _FakeInstrument:
         if cmd in self.err_map:
             self._pending_err.append(self.err_map[cmd])
         return '1.23'
-
-    def perform(self, action: str, **params):
-        self.sent.append(f'PERFORM:{action}:{params}')
-        if action == 'bad_query':
-            self._pending_err.append('-113,"Undefined header"')
-            return '0'
-        if action == 'get_output_state':
-            return False
-        if action == 'measure_voltage':
-            return 3.3
-        return 'OK'
 
     def close(self):
         self.closed = True
@@ -69,7 +56,7 @@ class ProfileVerifierTests(unittest.TestCase):
         self.assertIn('*RST', fake.sent)
         self.assertTrue(fake.closed)
 
-    def test_channel_sweep_and_trimmed_driver(self):
+    def test_channel_sweep_error_codes_and_trimmed_driver(self):
         profile = {
             'schema_version': 1,
             'vendor': 'ITECH',
@@ -93,7 +80,14 @@ class ProfileVerifierTests(unittest.TestCase):
                 },
             },
         }
-        fake = _FakeInstrument('ITECH,it6412,8024,1.0')
+        fake = _FakeInstrument(
+            'ITECH,it6412,8024,1.0',
+            err_map={
+                'MEAS:BAD1?': '-113,"Undefined header"',
+                'MEAS:BAD2?': '-113,"Undefined header"',
+                'VOLT1 0': '120,"Parameter notice"',
+            },
+        )
         summary = verify_profile_on_hardware(
             'USB0::TEST::INSTR',
             profile,
@@ -102,6 +96,10 @@ class ProfileVerifierTests(unittest.TestCase):
         )
         self.assertEqual(summary.get('supported'), list(('measure_voltage', 'set_voltage')))
         self.assertEqual(summary.get('unsupported'), list(('bad_query',)))
+        self.assertIn(
+            'set_voltage CH1: notice 120,"Parameter notice"',
+            summary.get('results').get('set_voltage').get('details'),
+        )
         self.assertIn('*CLS', fake.sent)
         self.assertIn('*RST', fake.sent)
         self.assertTrue(fake.closed)

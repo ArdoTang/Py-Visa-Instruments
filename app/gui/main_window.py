@@ -35,7 +35,6 @@ from app.core.sequence_engine import (
     execute,
     load_bench,
     load_script_settings,
-    resolve_profile_path,
     validate,
 )
 from app.gui.instrument_editor import AddInstrumentDialog, InstrumentEditor
